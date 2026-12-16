@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AQUA WORLD | عالم المسطحات المائية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy-deep:#061325;
+  --navy-panel:rgba(7,22,42,0.88);
+  --ocean:#0a3b5c;
+  --turquoise:#0ea5a8;
+  --aqua:#22d3ee;
+  --cyan-light:#a5f3fc;
+  --sand:#e6d7b9;
+  --white:#f8fafc;
+  --green:#2d6a4f;
+  --border:rgba(34,211,238,0.28);
+}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Cairo',sans-serif;background:var(--navy-deep);color:var(--white)}
+#webgl-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+
+.overlay-screen{
+  position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 35%,rgba(10,59,92,0.52),rgba(6,19,37,0.86));
+  backdrop-filter:blur(6px);padding:24px;transition:opacity .45s ease;
+}
+.overlay-screen.hidden{opacity:0;pointer-events:none}
+.intro-card{
+  max-width:680px;width:100%;background:var(--navy-panel);border:1px solid var(--border);
+  border-radius:20px;padding:38px 36px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,0.6);
+}
+.brand-en{font-size:15px;letter-spacing:6px;color:var(--aqua);font-weight:700;margin-bottom:6px}
+.brand-ar{font-size:40px;font-weight:800;background:linear-gradient(135deg,#ffffff,var(--cyan-light),var(--turquoise));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:10px}
+.subtitle{font-size:18px;color:#cbd5e1;margin-bottom:14px;line-height:1.7}
+.author-badge{display:inline-block;padding:5px 16px;border-radius:999px;background:rgba(14,165,168,0.15);border:1px solid rgba(34,211,238,0.35);color:var(--cyan-light);font-size:13px;margin-bottom:26px}
+.intro-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.btn{
+  font-family:'Cairo',sans-serif;font-size:15px;font-weight:700;padding:12px 24px;border-radius:12px;
+  border:1px solid transparent;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:8px;
+}
+.btn-primary{background:linear-gradient(135deg,var(--turquoise),#0284c7);color:#fff;box-shadow:0 8px 24px rgba(14,165,168,0.35)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(34,211,238,0.45)}
+.btn-secondary{background:rgba(15,38,66,0.85);border-color:var(--border);color:var(--cyan-light)}
+.btn-secondary:hover{background:rgba(20,54,92,0.95);border-color:var(--aqua)}
+.btn-sm{padding:8px 14px;font-size:13px;border-radius:9px}
+
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+#hud.active{display:block}
+.hud-top{
+  position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+}
+.zone-pill{
+  pointer-events:auto;background:var(--navy-panel);border:1px solid var(--border);border-radius:14px;
+  padding:10px 18px;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,0.35);
+}
+.zone-label{font-size:11px;color:var(--aqua);font-weight:700;letter-spacing:1px}
+.zone-name{font-size:18px;font-weight:800;color:#fff}
+.hud-toolbar{
+  pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;
+}
+.hud-btn{
+  font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;padding:8px 13px;border-radius:10px;
+  background:var(--navy-panel);border:1px solid var(--border);color:var(--cyan-light);cursor:pointer;transition:.18s;
+}
+.hud-btn:hover,.hud-btn.active{background:var(--turquoise);color:#fff;border-color:var(--aqua)}
+
+#crosshair{
+  position:absolute;top:50%;left:50%;width:10px;height:10px;transform:translate(-50%,-50%);
+  border-radius:50%;border:2px solid rgba(255,255,255,0.85);box-shadow:0 0 8px rgba(34,211,238,0.8);
+  transition:transform .15s,border-color .15s;
+}
+#crosshair.target{transform:translate(-50%,-50%) scale(1.55);border-color:var(--aqua);background:rgba(34,211,238,0.3)}
+
+#interact-prompt{
+  position:absolute;top:56%;left:50%;transform:translateX(-50%);
+  background:rgba(6,19,37,0.92);border:1px solid var(--aqua);color:#fff;
+  padding:8px 20px;border-radius:999px;font-size:14px;font-weight:700;
+  opacity:0;transition:opacity .18s;box-shadow:0 6px 20px rgba(0,0,0,0.45);white-space:nowrap;
+}
+#interact-prompt.visible{opacity:1}
+
+#tour-banner{
+  position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:min(640px,92vw);
+  background:var(--navy-panel);border:1px solid var(--aqua);border-radius:16px;padding:14px 18px;
+  pointer-events:auto;display:none;box-shadow:0 12px 32px rgba(0,0,0,0.5);
+}
+#tour-banner.visible{display:block}
+.tour-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.tour-step{font-size:12px;color:var(--aqua);font-weight:700}
+.tour-title{font-size:16px;font-weight:800;color:#fff}
+.tour-desc{font-size:13.5px;color:#dbeafe;line-height:1.65;margin-bottom:10px}
+.tour-controls{display:flex;gap:8px;justify-content:flex-end}
+
+.hud-bottom-hint{
+  position:absolute;bottom:16px;right:16px;background:rgba(6,19,37,0.72);border:1px solid rgba(255,255,255,0.12);
+  padding:6px 12px;border-radius:8px;font-size:12px;color:#cbd5e1;
+}
+
+.modal-backdrop{
+  position:fixed;inset:0;z-index:50;background:rgba(3,10,20,0.78);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.modal-backdrop.open{display:flex}
+.modal-box{
+  width:min(760px,95vw);max-height:88vh;overflow-y:auto;background:var(--navy-panel);
+  border:1px solid var(--border);border-radius:18px;padding:26px 28px;box-shadow:0 24px 60px rgba(0,0,0,0.65);
+}
+.modal-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:12px;margin-bottom:16px}
+.modal-title{font-size:22px;font-weight:800;color:var(--cyan-light)}
+.close-btn{
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#fff;
+  width:34px;height:34px;border-radius:8px;font-size:18px;cursor:pointer;font-family:'Cairo',sans-serif;
+}
+.close-btn:hover{background:#ef4444;border-color:#ef4444}
+.info-tag{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(14,165,168,0.2);color:var(--aqua);font-size:12px;font-weight:700;margin-bottom:10px}
+.info-section{margin-bottom:14px}
+.info-section h4{color:var(--aqua);font-size:14px;margin-bottom:4px}
+.info-section p{color:#e2e8f0;font-size:14.5px;line-height:1.75}
+.info-note{background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);color:#fef08a;padding:10px 14px;border-radius:10px;font-size:13px;margin-top:10px}
+
+.exp-controls{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;padding:14px;background:rgba(6,19,37,0.65);border-radius:12px;border:1px solid rgba(34,211,238,0.2)}
+.exp-slider-row{width:100%;display:flex;align-items:center;gap:12px;font-size:14px}
+.exp-slider-row input[type=range]{flex:1;accent-color:var(--aqua)}
+
+#map-canvas{width:100%;max-width:680px;height:auto;display:block;margin:0 auto;border-radius:12px;border:1px solid var(--border);background:#04101e}
+.map-legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:12px;font-size:12.5px;color:#cbd5e1}
+
+.quiz-progress{height:8px;background:rgba(255,255,255,0.1);border-radius:999px;overflow:hidden;margin-bottom:14px}
+.quiz-progress-bar{height:100%;background:linear-gradient(90deg,var(--turquoise),var(--aqua));width:0%;transition:width .25s}
+.quiz-q{font-size:18px;font-weight:700;margin-bottom:14px;line-height:1.6}
+.quiz-options{display:grid;gap:10px;margin-bottom:14px}
+.quiz-opt{
+  text-align:right;font-family:'Cairo',sans-serif;font-size:14.5px;padding:12px 16px;border-radius:10px;
+  background:rgba(15,38,66,0.8);border:1px solid var(--border);color:#fff;cursor:pointer;transition:.16s;
+}
+.quiz-opt:hover:not(:disabled){background:rgba(14,165,168,0.25);border-color:var(--aqua)}
+.quiz-opt.correct{background:rgba(22,163,74,0.3);border-color:#22c55e}
+.quiz-opt.wrong{background:rgba(220,38,38,0.3);border-color:#ef4444}
+.quiz-feedback{padding:12px 14px;border-radius:10px;background:rgba(6,19,37,0.75);border:1px solid var(--border);font-size:13.5px;line-height:1.65;margin-bottom:12px;display:none}
+.quiz-feedback.visible{display:block}
+
+.ref-list{list-style:none;display:grid;gap:10px}
+.ref-list li{background:rgba(15,38,66,0.6);padding:12px 14px;border-radius:10px;border:1px solid var(--border)}
+.ref-list a{color:var(--aqua);text-decoration:none;font-weight:700}
+.ref-list a:hover{text-decoration:underline}
+
+.pause-grid{display:grid;gap:10px;max-width:340px;margin:18px auto 0}
+.vol-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;font-size:14px}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="webgl-canvas"></canvas>
+
+<div id="intro-screen" class="overlay-screen">
+  <div class="intro-card">
+    <div class="brand-en">AQUA WORLD</div>
+    <h1 class="brand-ar">عالم المسطحات المائية</h1>
+    <p class="subtitle">اكتشف أسرار الأنهار والبحيرات والبحار والمحيطات.</p>
+    <div class="author-badge">تصميم وتطوير: نوره عبد الفتاح جاد محمد</div>
+    <div class="intro-actions">
+      <button id="btn-start" class="btn btn-primary">ابدأ رحلة الاستكشاف</button>
+      <button id="btn-about" class="btn btn-secondary">تعرف على عالم المياه</button>
+      <button id="btn-controls-info" class="btn btn-secondary">تعليمات الحركة</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause-screen" class="overlay-screen hidden">
+  <div class="intro-card" style="max-width:460px">
+    <h2 style="font-size:26px;color:var(--cyan-light);margin-bottom:6px">إيقاف مؤقت</h2>
+    <p style="font-size:14px;color:#cbd5e1;margin-bottom:14px">انقر «متابعة الاستكشاف» للعودة إلى التجول ثلاثي الأبعاد</p>
+    <div class="vol-row">
+      <span>مستوى صوت الطبيعة:</span>
+      <input id="pause-volume" type="range" min="0" max="1" step="0.05" value="0.45" style="flex:1;accent-color:var(--aqua)">
+    </div>
+    <div class="pause-grid">
+      <button id="btn-resume" class="btn btn-primary">متابعة الاستكشاف</button>
+      <button id="btn-pause-map" class="btn btn-secondary">خريطة المتحف التفاعلية</button>
+      <button id="btn-pause-quiz" class="btn btn-secondary">الاختبار التعليمي (20 سؤالاً)</button>
+      <button id="btn-pause-refs" class="btn btn-secondary">المصادر العلمية</button>
+      <button id="btn-exit-intro" class="btn btn-secondary">العودة إلى الواجهة الرئيسية</button>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="zone-pill">
+      <div class="zone-label">المنطقة الحالية</div>
+      <div id="hud-zone-name" class="zone-name">الساحة الخارجية للمتحف</div>
+    </div>
+    <div class="hud-toolbar">
+      <button id="btn-hud-map" class="hud-btn">الخريطة (M)</button>
+      <button id="btn-hud-tour" class="hud-btn">الجولة الإرشادية (G)</button>
+      <button id="btn-hud-quiz" class="hud-btn">الاختبار (Q)</button>
+      <button id="btn-hud-audio" class="hud-btn">الصوت: يعمل</button>
+      <button id="btn-hud-refs" class="hud-btn">المصادر</button>
+      <button id="btn-hud-fs" class="hud-btn">ملء الشاشة</button>
+      <button id="btn-hud-pause" class="hud-btn">إيقاف (ESC)</button>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="interact-prompt">اضغط E للتفاعل</div>
+  <div id="tour-banner">
+    <div class="tour-head">
+      <span id="tour-step-label" class="tour-step">المحطة 1 من 8</span>
+      <button id="btn-tour-close" class="close-btn" style="width:26px;height:26px;font-size:14px">×</button>
+    </div>
+    <div id="tour-title" class="tour-title"></div>
+    <p id="tour-desc" class="tour-desc"></p>
+    <div class="tour-controls">
+      <button id="btn-tour-prev" class="btn btn-secondary btn-sm">السابق</button>
+      <button id="btn-tour-next" class="btn btn-primary btn-sm">المحطة التالية</button>
+    </div>
+  </div>
+  <div class="hud-bottom-hint">WASD للحركة · Shift للجري · الماوس للنظر · E للتفاعل · ESC للإيقاف</div>
+</div>
+
+<div id="info-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-title" class="modal-title"></h3>
+      <button id="btn-close-info" class="close-btn">×</button>
+    </div>
+    <div id="modal-tag" class="info-tag"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="map-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="modal-title">خريطة متحف عالم المسطحات المائية</h3>
+      <button id="btn-close-map" class="close-btn">×</button>
+    </div>
+    <canvas id="map-canvas" width="680" height="540"></canvas>
+    <div class="map-legend">
+      <span>🔵 موقعك الحالي واتجاه نظرك</span>
+      <span>🚪 أبواب تفاعلية حقيقية</span>
+      <span>🧪 5 تجارب علمية</span>
+    </div>
+  </div>
+</div>
+
+<div id="quiz-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="modal-title">الاختبار التعليمي — عالم المسطحات المائية</h3>
+      <button id="btn-close-quiz" class="close-btn">×</button>
+    </div>
+    <div id="quiz-content"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+const canvas = document.getElementById('webgl-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x93c5fd);
+scene.fog = new THREE.FogExp2(0x88b8d8, 0.0042);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 280);
+camera.position.set(0, 1.7, 50);
+
+const controls = new PointerLockControls(camera, document.body);
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b4d5e, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.65);
+sunLight.position.set(35, 65, 48);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 190;
+sunLight.shadow.camera.left = -75;
+sunLight.shadow.camera.right = 75;
+sunLight.shadow.camera.top = 75;
+sunLight.shadow.camera.bottom = -95;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+const matSandstone = new THREE.MeshStandardMaterial({ color: 0xe6d7b9, roughness: 0.78, metalness: 0.05 });
+const matNavy = new THREE.MeshStandardMaterial({ color: 0x0b223d, roughness: 0.45, metalness: 0.3 });
+const matWhiteWall = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, metalness: 0.05 });
+const matFloor = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.35, metalness: 0.12 });
+const matDarkFloor = new THREE.MeshStandardMaterial({ color: 0x102841, roughness: 0.38, metalness: 0.25 });
+const matGlass = new THREE.MeshPhysicalMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.1, transmission: 0.4, side: THREE.DoubleSide });
+const matMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.85 });
+const matBrass = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.88 });
+const matWood = new THREE.MeshStandardMaterial({ color: 0x7c5333, roughness: 0.72, metalness: 0.05 });
+const matRock = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, metalness: 0.04 });
+const matSnow = new THREE.MeshStandardMaterial({ color: 0xf0f9ff, roughness: 0.85, metalness: 0.05 });
+const matIce = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.18, metalness: 0.08, transparent: true, opacity: 0.86 });
+const matMud = new THREE.MeshStandardMaterial({ color: 0x4b3d2d, roughness: 0.95 });
+const matSand = new THREE.MeshStandardMaterial({ color: 0xe5c994, roughness: 0.9 });
+const matGreen = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.8 });
+
+const wallColliders = [];
+const doors = [];
+const interactables = [];
+const animatedWaterMaterials = [];
+const animatedCreatures = [];
+const particleSystems = [];
+
+function addBox(x, y, z, w, h, d, mat, collide = true, castShadow = true, receiveShadow = true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  scene.add(mesh);
+  if (collide) {
+    wallColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, active: true });
+  }
+  return mesh;
+}
+
+function createWaterShaderMaterial(options) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uShallowColor: { value: new THREE.Color(options.shallow || 0x22d3ee) },
+      uDeepColor: { value: new THREE.Color(options.deep || 0x073b5e) },
+      uWaveAmp: { value: options.amp || 0.12 },
+      uWaveFreq: { value: options.freq || 1.4 },
+      uFlowSpeed: { value: new THREE.Vector2(options.flowX || 0.0, options.flowZ || 0.45) },
+      uOpacity: { value: options.opacity || 0.88 }
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uWaveAmp;
+      uniform float uWaveFreq;
+      uniform vec2 uFlowSpeed;
+      varying vec2 vUv;
+      varying float vElev;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        float t = uTime;
+        float w1 = sin((pos.x + t * uFlowSpeed.x * 4.0) * uWaveFreq + (pos.y + t * uFlowSpeed.y * 4.0) * uWaveFreq * 0.8);
+        float w2 = cos((pos.x * 1.7 - t * 1.3) * uWaveFreq * 1.3 + (pos.y * 1.4 + t * 1.1) * uWaveFreq);
+        float elev = (w1 * 0.6 + w2 * 0.4) * uWaveAmp;
+        pos.z += elev;
+        vElev = elev;
+        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+        vWorldPos = worldPos.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uShallowColor;
+      uniform vec3 uDeepColor;
+      uniform vec2 uFlowSpeed;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying float vElev;
+      varying vec3 vWorldPos;
+      void main() {
+        vec2 flowUv = vUv * 8.0 + uFlowSpeed * uTime * 0.6;
+        float ripple = sin(flowUv.x * 3.1 + uTime * 2.0) * cos(flowUv.y * 3.7 - uTime * 1.7);
+        float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+        float shore = 1.0 - smoothstep(0.0, 0.12, edgeDist);
+        float depthMix = clamp(0.45 + vElev * 2.2 - shore * 0.35, 0.0, 1.0);
+        vec3 col = mix(uShallowColor, uDeepColor, depthMix);
+        float crest = smoothstep(0.04, 0.14, vElev + ripple * 0.03);
+        col = mix(col, vec3(0.88, 0.98, 1.0), crest * 0.42 + shore * 0.35);
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.0);
+        col = mix(col, vec3(0.75, 0.93, 1.0), fresnel * 0.45);
+        gl_FragColor = vec4(col, uOpacity);
+      }
+    `
+  });
+  animatedWaterMaterials.push(mat);
+  return mat;
+}
+
+function createWaterSurface(x, y, z, w, d, options) {
+  const geo = new THREE.PlaneGeometry(w, d, 40, 40);
+  const mat = createWaterShaderMaterial(options);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+function createLabelSprite(text, bg = '#07162a', fg = '#a5f3fc', width = 512, height = 128) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, width - 8, height - 8);
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 38px Cairo, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, width / 2, height / 2);
+  const tex = new THREE.CanvasTexture(c);
+  return new THREE.MeshBasicMaterial({ map: tex });
+}
+
+function createWallSign(x, y, z, rotY, title, w = 4.4, h = 1.1) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), createLabelSprite(title));
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  scene.add(mesh);
+  return mesh;
+}
+
+function createDoor(x, z, rotY, label) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
+
+  const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.35), matNavy);
+  frameLeft.position.set(-1.35, 1.6, 0);
+  const frameRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.35), matNavy);
+  frameRight.position.set(1.35, 1.6, 0);
+  const frameTop = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.22, 0.35), matNavy);
+  frameTop.position.set(0, 3.2, 0);
+  group.add(frameLeft, frameRight, frameTop);
+
+  const pivot = new THREE.Group();
+  pivot.position.set(-1.22, 0, 0);
+  group.add(pivot);
+
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(2.44, 3.05, 0.12), matGlass);
+  panel.position.set(1.22, 1.54, 0);
+  const borderFrame = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.12, 0.14), matMetal);
+  borderFrame.position.set(1.22, 0.08, 0);
+  const topBorder = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.12, 0.14), matMetal);
+  topBorder.position.set(1.22, 3.02, 0);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.22), matBrass);
+  handle.position.set(2.2, 1.15, 0);
+  const hinge1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 8), matBrass);
+  hinge1.position.set(0.02, 0.6, 0.06);
+  const hinge2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 8), matBrass);
+  hinge2.position.set(0.02, 2.5, 0.06);
+
+  pivot.add(panel, borderFrame, topBorder, handle, hinge1, hinge2);
+  scene.add(group);
+
+  const halfW = Math.abs(Math.cos(rotY)) > 0.5 ? 1.25 : 0.22;
+  const halfD = Math.abs(Math.cos(rotY)) > 0.5 ? 0.22 : 1.25;
+  const collider = { minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD, active: true };
+  wallColliders.push(collider);
+
+  const doorObj = {
+    type: 'door',
+    group,
+    pivot,
+    collider,
+    isOpen: false,
+    angle: 0,
+    targetAngle: 0,
+    label,
+    pos: new THREE.Vector3(x, 1.5, z),
+    hitMesh: panel
+  };
+  panel.userData.interactable = doorObj;
+  doors.push(doorObj);
+  interactables.push(doorObj);
+  return doorObj;
+}
+
+function addWallWithDoorway(x1, z1, x2, z2, height, mat, doorCenter, doorWidth = 2.8) {
+  const isHoriz = Math.abs(z1 - z2) < 0.01;
+  const thick = 0.45;
+  if (isHoriz) {
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const leftW = doorCenter - doorWidth / 2 - minX;
+    const rightW = maxX - (doorCenter + doorWidth / 2);
+    if (leftW > 0.05) addBox(minX + leftW / 2, height / 2, z1, leftW, height, thick, mat);
+    if (rightW > 0.05) addBox(doorCenter + doorWidth / 2 + rightW / 2, height / 2, z1, rightW, height, thick, mat);
+    const lintelH = height - 3.25;
+    if (lintelH > 0.05) addBox(doorCenter, 3.25 + lintelH / 2, z1, doorWidth, lintelH, thick, mat, false);
+  } else {
+    const minZ = Math.min(z1, z2);
+    const maxZ = Math.max(z1, z2);
+    const lowD = doorCenter - doorWidth / 2 - minZ;
+    const highD = maxZ - (doorCenter + doorWidth / 2);
+    if (lowD > 0.05) addBox(x1, height / 2, minZ + lowD / 2, thick, height, lowD, mat);
+    if (highD > 0.05) addBox(x1, height / 2, doorCenter + doorWidth / 2 + highD / 2, thick, height, highD, mat);
+    const lintelH = height - 3.25;
+    if (lintelH > 0.05) addBox(x1, 3.25 + lintelH / 2, doorCenter, thick, lintelH, doorWidth, mat, false);
+  }
+}
+
+function registerExhibit(mesh, data) {
+  const item = { type: 'exhibit', hitMesh: mesh, pos: new THREE.Vector3(), data };
+  mesh.getWorldPosition(item.pos);
+  mesh.userData.interactable = item;
+  interactables.push(item);
+  return item;
+}
+
+function createExhibitPedestal(x, z, title, tag, desc, importance, waterType, explanation, experimentId = null) {
+  const base = addBox(x, 0.55, z, 1.8, 1.1, 1.2, matNavy, true);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.14, 1.1), matGlass);
+  top.position.set(x, 1.15, z);
+  scene.add(top);
+
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.08), createLabelSprite(title, '#07223d', '#22d3ee'));
+  screen.position.set(x, 1.65, z);
+  scene.add(screen);
+
+  const light = new THREE.PointLight(0x22d3ee, 0.9, 7);
+  light.position.set(x, 2.5, z);
+  scene.add(light);
+
+  registerExhibit(screen, { title, tag, desc, importance, waterType, explanation, experimentId });
+  registerExhibit(base, { title, tag, desc, importance, waterType, explanation, experimentId });
+}
+
+function buildExteriorAndAtrium() {
+  addBox(0, -0.25, 49, 54, 0.5, 26, matSandstone, false);
+  addBox(-27, 2.5, 49, 0.6, 5, 26, matSandstone, true);
+  addBox(27, 2.5, 49, 0.6, 5, 26, matSandstone, true);
+  addBox(0, 2.5, 62, 54, 5, 0.6, matSandstone, true);
+
+  createWaterSurface(-12, 0.08, 48, 10, 7, { shallow: 0x38bdf8, deep: 0x0369a1, amp: 0.07 });
+  createWaterSurface(12, 0.08, 48, 10, 7, { shallow: 0x38bdf8, deep: 0x0369a1, amp: 0.07 });
+
+  createWallSign(0, 6.2, 36.4, 0, 'AQUA WORLD | عالم المسطحات المائية', 12, 2.1);
+
+  addBox(0, -0.2, 11, 44, 0.4, 50, matFloor, false);
+  addWallWithDoorway(-22, 36, 22, 36, 10, matSandstone, 0, 2.8);
+  createDoor(0, 36, 0, 'بوابة المتحف الرئيسية');
+
+  addBox(-11, 9.5, 36, 18, 5, 0.25, matGlass, false);
+  addBox(11, 9.5, 36, 18, 5, 0.25, matGlass, false);
+
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(15, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, roughness: 0.1, side: THREE.DoubleSide })
+  );
+  dome.position.set(0, 10, 11);
+  scene.add(dome);
+
+  addBox(0, 10, 11, 44, 0.35, 50, matGlass, false, false);
+
+  addWallWithDoorway(-22, -14, -22, 36, 10, matWhiteWall, 24, 2.8);
+  addWallWithDoorway(-22, -14, -22, 36, 10, matWhiteWall, 0, 2.8);
+  addWallWithDoorway(22, -14, 22, 36, 10, matWhiteWall, 24, 2.8);
+  addWallWithDoorway(22, -14, 22, 36, 10, matWhiteWall, 0, 2.8);
+
+  addBox(-22, 5, 11.5, 0.45, 10, 20.2, matWhiteWall, true);
+  addBox(22, 5, 11.5, 0.45, 10, 20.2, matWhiteWall, true);
+
+  addBox(-22, 5, 31.2, 0.45, 10, 9.6, matWhiteWall, true);
+  addBox(22, 5, 31.2, 0.45, 10, 9.6, matWhiteWall, true);
+
+  addBox(-22, 5, -8.5, 0.45, 10, 11, matWhiteWall, true);
+  addBox(22, 5, -8.5, 0.45, 10, 11, matWhiteWall, true);
+
+  addBox(-19.5, 5, -14, 5, 10, 0.45, matWhiteWall, true);
+  addBox(-8, 5, -14, 8, 10, 0.45, matWhiteWall, true);
+  addBox(8, 5, -14, 8, 10, 0.45, matWhiteWall, true);
+  addBox(19.5, 5, -14, 5, 10, 0.45, matWhiteWall, true);
+
+  addBox(-15, 6.6, -14, 4, 6.8, 0.45, matWhiteWall, false);
+  addBox(15, 6.6, -14, 4, 6.8, 0.45, matWhiteWall, false);
+  addBox(0, 6.6, -14, 8, 6.8, 0.45, matWhiteWall, false);
+
+  createWaterSurface(0, 0.05, 11, 14, 14, { shallow: 0x22d3ee, deep: 0x0c4a6e, amp: 0.05 });
+  addBox(0, 0.25, 11, 3.4, 0.3, 15, matGlass, false);
+  addBox(-1.7, 0.85, 11, 0.1, 1.1, 15, matMetal, true);
+  addBox(1.7, 0.85, 11, 0.1, 1.1, 15, matMetal, true);
+
+  const globePedestal = addBox(0, 0.65, 25, 2.2, 1.3, 2.2, matNavy, true);
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 32, 24),
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.2 })
+  );
+  globe.position.set(0, 2.55, 25);
+  scene.add(globe);
+  animatedCreatures.push({ type: 'globe', mesh: globe });
+  registerExhibit(globe, {
+    title: 'توزيع المياه على كوكب الأرض',
+    tag: 'المنطقة 01 · بوابة عالم المياه',
+    desc: 'يغطي الماء نحو 71% من سطح الأرض، ويُقدّر الحجم الإجمالي للمياه بحوالي 1,386 مليون كيلومتر مكعب وفق بيانات هيئة المسح الجيولوجي الأمريكية (USGS).',
+    importance: 'تشكل المياه المالحة في المحيطات والبحار حوالي 96.5% من إجمالي مياه الأرض، بينما تمثل المياه العذبة نحو 2.5% إلى 3% فقط.',
+    waterType: 'الغلاف المائي العالمي',
+    explanation: 'أكثر من 68% من المياه العذبة محبوس في الأنهار الجليدية والقمم القطبية، ونحو 30% في المياه الجوفية، بينما لا تمثل الأنهار سوى جزء ضئيل جداً (نحو 2,120 كم³).',
+    experimentId: null
+  });
+  registerExhibit(globePedestal, {
+    title: 'توزيع المياه على كوكب الأرض',
+    tag: 'المنطقة 01 · بوابة عالم المياه',
+    desc: 'يغطي الماء نحو 71% من سطح الأرض، ويُقدّر الحجم الإجمالي للمياه بحوالي 1,386 مليون كيلومتر مكعب وفق هيئة المسح الجيولوجي الأمريكية (USGS).',
+    importance: 'توزيع المياه العذبة يوضح ندرة الموارد المتاحة مباشرة للبشر والزراعة.',
+    waterType: 'الغلاف المائي العالمي',
+    explanation: 'المحيطات تخزن نحو 96.5% من المياه، وتُعد الأنهار الجليدية أكبر خزان للمياه العذبة على الكوكب.'
+  });
+
+  createExhibitPedestal(
+    -9, 25,
+    'التجربة 1: دورة المياه في الطبيعة',
+    'تجربة تفاعلية · البوابة الرئيسية',
+    'نموذج تفاعلي يوضح التبخر، التكثف، تكوّن السحب، الهطول، الجريان السطحي، والتسرب الجوفي.',
+    'تحافظ دورة المياه على تجدد المياه العذبة وتنظيم مناخ الأرض.',
+    'دورة المياه الشاملة',
+    'تعمل أشعة الشمس على تبخير المياه من المحيطات واليابسة، فيصعد البخار ويتكثف مكوناً سحباً تهطل أمطاراً أو ثلوجاً تعود عبر الأنهار والمياه الجوفية إلى البحر.',
+    'water_cycle'
+  );
+
+  const wcGroup = new THREE.Group();
+  wcGroup.position.set(-9, 1.3, 21.5);
+  const wcBase = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, 0.3, 24), matNavy);
+  wcGroup.add(wcBase);
+  const wcCloud = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 12), matWhiteWall);
+  wcCloud.position.set(0, 2.2, 0);
+  wcCloud.scale.set(1.8, 0.8, 1.1);
+  wcGroup.add(wcCloud);
+  scene.add(wcGroup);
+
+  const wcParticlesGeo = new THREE.BufferGeometry();
+  const wcCount = 120;
+  const wcPos = new Float32Array(wcCount * 3);
+  for (let i = 0; i < wcCount; i++) {
+    wcPos[i * 3] = (Math.random() - 0.5) * 2.4;
+    wcPos[i * 3 + 1] = Math.random() * 2.2;
+    wcPos[i * 3 + 2] = (Math.random() - 0.5) * 1.4;
+  }
+  wcParticlesGeo.setAttribute('position', new THREE.BufferAttribute(wcPos, 3));
+  const wcParticles = new THREE.Points(wcParticlesGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.08, transparent: true, opacity: 0.85 }));
+  wcParticles.position.set(-9, 1.4, 21.5);
+  scene.add(wcParticles);
+  particleSystems.push({ type: 'water_cycle', points: wcParticles, cloud: wcCloud, mode: 'evaporation' });
+
+  createWallSign(-21.6, 4.2, 24, Math.PI / 2, 'عالم الأنهار ←', 3.6, 0.85);
+  createWallSign(-21.6, 4.2, 0, Math.PI / 2, 'عالم البحيرات ←', 3.6, 0.85);
+  createWallSign(21.6, 4.2, 24, -Math.PI / 2, '→ عالم البحار', 3.6, 0.85);
+  createWallSign(21.6, 4.2, 0, -Math.PI / 2, '→ عالم المحيطات', 3.6, 0.85);
+  createWallSign(-15, 4.2, -13.6, 0, 'عالم الشلالات', 3.4, 0.85);
+  createWallSign(15, 4.2, -13.6, 0, 'الأراضي الرطبة والدلتا', 3.8, 0.85);
+  createWallSign(0, 4.2, -13.6, 0, 'المياه الجليدية وحماية المياه', 4.4, 0.85);
+
+  const atriumLight = new THREE.PointLight(0xe0f2fe, 1.5, 45);
+  atriumLight.position.set(0, 12, 11);
+  scene.add(atriumLight);
+}
+
+function buildZone2Rivers() {
+  addBox(-38, -0.2, 24, 28, 0.4, 20, matFloor, false);
+  addBox(-38, 8, 24, 28, 0.4, 20, matWhiteWall, false);
+  addBox(-52, 4, 24, 0.45, 8, 20, matWhiteWall, true);
+  addBox(-38, 4, 34, 28, 8, 0.45, matWhiteWall, true);
+  addBox(-38, 4, 14, 28, 8, 0.45, matWhiteWall, true);
+  addBox(-23, -0.2, 24, 2.2, 0.4, 6, matFloor, false);
+  addBox(-23, 3.6, 24, 2.2, 0.4, 6, matWhiteWall, false);
+  addBox(-23, 1.8, 21, 2.2, 3.6, 0.3, matWhiteWall, true);
+  addBox(-23, 1.8, 27, 2.2, 3.6, 0.3, matWhiteWall, true);
+  createDoor(-22, 24, Math.PI / 2, 'مدخل عالم الأنهار');
+
+  const riverMesh = createWaterSurface(-38, 0.06, 24, 24, 4.6, { shallow: 0x0ea5e9, deep: 0x0369a1, amp: 0.08, flowX: 0.9, flowZ: 0.0 });
+  addBox(-38, 0.28, 24, 2.4, 0.25, 6.4, matWood, false);
+  addBox(-39.1, 0.85, 24, 0.1, 1.0, 6.4, matWood, true);
+  addBox(-36.9, 0.85, 24, 0.1, 1.0, 6.4, matWood, true);
+
+  for (let i = 0; i < 6; i++) {
+    const rx = -48 + i * 4.2;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), matRock);
+    rock.position.set(rx, 0.3, 21.4);
+    scene.add(rock);
+    const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.3, 6), matGreen);
+    reed.position.set(rx + 0.6, 0.65, 26.6);
+    scene.add(reed);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const fish = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3 }));
+    fish.rotation.z = Math.PI / 2;
+    fish.position.set(-44 + i * 3.5, 0.2, 24 + (i % 2 === 0 ? -1 : 1));
+    scene.add(fish);
+    animatedCreatures.push({ type: 'swimX', mesh: fish, minX: -48, maxX: -28, speed: 1.4 + i * 0.25 });
+    registerExhibit(fish, {
+      title: 'البلطي النيلي (Oreochromis niloticus)',
+      tag: 'كائن نهري · عالم الأنهار',
+      desc: 'من أشهر أسماك المياه العذبة في حوض النيل، يتغذى على العوالق والنباتات المائية.',
+      importance: 'يساهم في توازن الشبكة الغذائية النهرية ويمثل مصدراً غذائياً رئيسياً في دول حوض النيل.',
+      waterType: 'مياه عذبة جارية',
+      explanation: 'تتكيف أسماك الأنهار مع تغير سرعة التيار ومستوى الأكسجين المذاب والرواسب الموسمية.'
+    });
+  }
+
+  const nileBase = addBox(-45, 0.6, 30, 6.2, 1.2, 3.2, matSandstone, true);
+  const nileChannel = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 0.55), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+  nileChannel.position.set(-45, 1.22, 30);
+  scene.add(nileChannel);
+  registerExhibit(nileBase, {
+    title: 'مجسم حوض نهر النيل التفاعلي',
+    tag: 'المنطقة 02 · عالم الأنهار',
+    desc: 'يمتد نهر النيل نحو 6,650 كم عبر 11 دولة أفريقية، من منابعه في شرق أفريقيا وهضبة إثيوبيا حتى مصبه في البحر المتوسط.',
+    importance: 'يلتقي النيل الأبيض (من بحيرة فيكتوريا) والنيل الأزرق (من بحيرة تانا) في الخرطوم، ويساهم النيل الأزرق بأكثر من نصف الإيراد المائي السنوي.',
+    waterType: 'نهر دولي عذب',
+    explanation: 'يوضح المجسم مراحل النهر: المنابع الجبلية، التقاء الروافد، الجريان عبر السهول، وتكوّن دلتا النيل عند المصب (فرعا رشيد ودمياط).'
+  });
+
+  createExhibitPedestal(
+    -31, 30,
+    'التجربة 2: حركة النهر والانحدار',
+    'تجربة تفاعلية · عالم الأنهار',
+    'تغيير سرعة الجريان والانحدار والروافد لمراقبة أثرها على الطاقة الحركية للنهر.',
+    'تتحكم درجة الانحدار وشكل القناة في سرعة النهر وقدرته على نحت الصخور ونقل الرواسب.',
+    'مياه عذبة جارية',
+    'كلما زاد انحدار المجرى وتجمعت الروافد، ارتفعت سرعة التيار وزادت طاقته على حمل الطمي نحو السهول والدلتا.',
+    'river_flow'
+  );
+  particleSystems.push({ type: 'river_flow', mesh: riverMesh, speedScale: 1.0 });
+
+  createWallSign(-38, 5.2, 33.6, Math.PI, 'عالم الأنهار — حوض النيل', 6, 1.1);
+}
+
+function buildZone3Lakes() {
+  addBox(-38, -0.2, -1, 28, 0.4, 22, matFloor, false);
+  addBox(-38, 8, -1, 28, 0.4, 22, matWhiteWall, false);
+  addBox(-52, 4, -1, 0.45, 8, 22, matWhiteWall, true);
+  addBox(-38, 4, 10, 28, 8, 0.45, matWhiteWall, true);
+  addBox(-38, 4, -12, 28, 8, 0.45, matWhiteWall, true);
+  addBox(-23, -0.2, 0, 2.2, 0.4, 6, matFloor, false);
+  addBox(-23, 3.6, 0, 2.2, 0.4, 6, matWhiteWall, false);
+  addBox(-23, 1.8, -3, 2.2, 3.6, 0.3, matWhiteWall, true);
+  addBox(-23, 1.8, 3, 2.2, 3.6, 0.3, matWhiteWall, true);
+  createDoor(-22, 0, Math.PI / 2, 'مدخل عالم البحيرات');
+
+  createWaterSurface(-40, 0.12, -1, 16, 12, { shallow: 0x2dd4bf, deep: 0x0f766e, amp: 0.06 });
+
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.2, 6), matRock);
+    m.position.set(-49, 2.6, -8 + i * 3.8);
+    scene.add(m);
+    const tree = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.8, 7), matGreen);
+    tree.position.set(-46.5, 1.4, -7 + i * 3.5);
+    scene.add(tree);
+  }
+
+  addBox(-31.8, 1.4, -1, 0.2, 2.8, 11, matGlass, true);
+
+  createExhibitPedestal(
+    -28, 5,
+    'تكوّن البحيرات العذبة والمالحة',
+    'المنطقة 03 · عالم البحيرات',
+    'تتكون البحيرات في الأحواض الجيولوجية بفعل النشاط التكتوني أو الجليدي أو السدود الطبيعية.',
+    'تخزن البحيرات العذبة جزءاً مهماً من المياه السطحية المتاحة وتدعم تنوعاً حيوياً فريداً.',
+    'بحيرات عذبة ومالحة',
+    'البحيرات ذات التصريف الخارجي تبقى عذبة، بينما تصبح البحيرات المغلقة التي يتبخر ماؤها دون تصريف أكثر ملوحة بمرور الزمن.'
+  );
+  createWallSign(-38, 5.2, -11.6, 0, 'عالم البحيرات العذبة والمالحة', 6.5, 1.1);
+}
+
+function buildZone4Seas() {
+  addBox(38, -0.2, 24, 28, 0.4, 20, matSand, false);
+  addBox(38, 8, 24, 28, 0.4, 20, matWhiteWall, false);
+  addBox(52, 4, 24, 0.45, 8, 20, matWhiteWall, true);
+  addBox(38, 4, 34, 28, 8, 0.45, matWhiteWall, true);
+  addBox(38, 4, 14, 28, 8, 0.45, matWhiteWall, true);
+  addBox(23, -0.2, 24, 2.2, 0.4, 6, matFloor, false);
+  addBox(23, 3.6, 24, 2.2, 0.4, 6, matWhiteWall, false);
+  addBox(23, 1.8, 21, 2.2, 3.6, 0.3, matWhiteWall, true);
+  addBox(23, 1.8, 27, 2.2, 3.6, 0.3, matWhiteWall, true);
+  createDoor(22, 24, Math.PI / 2, 'مدخل عالم البحار');
+
+  createWaterSurface(40, 0.25, 24, 18, 12, { shallow: 0x22d3ee, deep: 0x0284c7, amp: 0.14, flowX: 0.2, flowZ: 0.35 });
+
+  const coralColors = [0xf43f5e, 0xf97316, 0xa855f7, 0xec4899];
+  for (let i = 0; i < 10; i++) {
+    const coral = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.45 + (i % 3) * 0.2, 1),
+      new THREE.MeshStandardMaterial({ color: coralColors[i % coralColors.length], roughness: 0.65 })
+    );
+    coral.position.set(34 + (i % 5) * 3, 0.35, 20 + Math.floor(i / 5) * 7);
+    scene.add(coral);
+    registerExhibit(coral, {
+      title: 'الشعاب المرجانية الساحلية',
+      tag: 'نظام بيئي بحري · عالم البحار',
+      desc: 'تجمعات كائنات مرجانية تبني هياكل كربونات الكالسيوم في المياه الساحلية الدافئة الصافية.',
+      importance: 'تأوي الشعاب المرجانية نحو ربع الكائنات البحرية وتحمي السواحل من تآكل الأمواج.',
+      waterType: 'مياه بحرية ساحلية مالحة',
+      explanation: 'تتأثر الشعاب المرجانية بارتفاع حرارة البحار وتحمّض المحيطات، مما يسبب ظاهرة ابيضاض المرجان.'
+    });
+  }
+
+  const turtle = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 }));
+  shell.scale.set(1.2, 0.45, 0.9);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4d7c0f }));
+  head.position.set(0.7, 0, 0);
+  turtle.add(shell, head);
+  turtle.position.set(41, 0.9, 24);
+  scene.add(turtle);
+  animatedCreatures.push({ type: 'orbit', mesh: turtle, cx: 40, cz: 24, r: 4.5, speed: 0.55 });
+  registerExhibit(shell, {
+    title: 'السلحفاة البحرية الخضراء (Chelonia mydas)',
+    tag: 'كائن بحري · عالم البحار',
+    desc: 'سلحفاة بحرية تعيش في البحار الدافئة وتهاجر لمسافات طويلة بين مناطق التغذية والتعشيش.',
+    importance: 'ترعى الأعشاب البحرية وتحافظ على صحة المروج البحرية التي تمتص الكربون.',
+    waterType: 'مياه بحرية مالحة (35 جزء بالألف)',
+    explanation: 'تواجه السلاحف البحرية تهديدات من التلوث البلاستيكي وشباك الصيد، وتُصنف ضمن الأنواع المهددة.'
+  });
+
+  createExhibitPedestal(
+    29, 29,
+    'التجربة 4: مقارنة الملوحة والكثافة',
+    'تجربة تفاعلية · عالم البحار',
+    'قارن بين المياه العذبة والمياه المالحة (متوسط ملوحة البحار والمحيطات 35 جم/لتر وفق NOAA).',
+    'ترفع الأملاح الذائبة (خاصة كلوريد الصوديوم) كثافة الماء وتزيد قوة الطفو.',
+    'مياه مالحة وعذبة',
+    'وفق الإدارة الوطنية للمحيطات والغلاف الجوي (NOAA)، يبلغ متوسط ملوحة مياه البحر نحو 35 جزءاً في الألف (3.5%).',
+    'salinity'
+  );
+  createWallSign(38, 5.2, 33.6, Math.PI, 'عالم البحار والشعاب المرجانية', 6.5, 1.1);
+}
+
+function buildZone5Oceans() {
+  addBox(38, -0.2, -1, 28, 0.4, 22, matDarkFloor, false);
+  addBox(38, 9, -1, 28, 0.4, 22, matNavy, false);
+  addBox(52, 4.5, -1, 0.45, 9, 22, matNavy, true);
+  addBox(38, 4.5, 10, 28, 9, 0.45, matNavy, true);
+  addBox(38, 4.5, -12, 28, 9, 0.45, matNavy, true);
+  addBox(23, -0.2, 0, 2.2, 0.4, 6, matDarkFloor, false);
+  addBox(23, 3.6, 0, 2.2, 0.4, 6, matNavy, false);
+  addBox(23, 1.8, -3, 2.2, 3.6, 0.3, matNavy, true);
+  addBox(23, 1.8, 3, 2.2, 3.6, 0.3, matNavy, true);
+  createDoor(22, 0, Math.PI / 2, 'مدخل عالم المحيطات');
+
+  const tunnelArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 3.2, 16, 20, 1, true, 0, Math.PI),
+    new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.22, roughness: 0.1, side: THREE.DoubleSide })
+  );
+  tunnelArch.rotation.z = Math.PI / 2;
+  tunnelArch.position.set(38, 0.2, -1);
+  scene.add(tunnelArch);
+
+  const oceanLight = new THREE.PointLight(0x0284c7, 2.2, 35);
+  oceanLight.position.set(38, 7, -1);
+  scene.add(oceanLight);
+
+  const whale = new THREE.Group();
+  const wBody = new THREE.Mesh(new THREE.SphereGeometry(1.4, 18, 12), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4 }));
+  wBody.scale.set(2.4, 0.85, 0.85);
+  const wTail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e3a5f }));
+  wTail.position.set(-3.2, 0, 0);
+  whale.add(wBody, wTail);
+  whale.position.set(42, 5.8, -4);
+  scene.add(whale);
+  animatedCreatures.push({ type: 'orbit', mesh: whale, cx: 40, cz: -1, r: 6.5, speed: 0.28 });
+  registerExhibit(wBody, {
+    title: 'الحوت الأحدب (Megaptera novaeangliae)',
+    tag: 'أعماق المحيطات · عالم المحيطات',
+    desc: 'من أضخم الثدييات البحرية، يشتهر بزعانفه الطويلة وأغانيه المعقدة وهجراته العابرة للمحيطات.',
+    importance: 'يساهم في تدوير المغذيات في المحيطات عبر نقل العناصر الغذائية بين الأعماق والسطح.',
+    waterType: 'محيطات مفتوحة وعميقة',
+    explanation: 'يعيش في جميع المحيطات الكبرى، وتتدرج أعماق المحيطات من المنطقة المضاءة سطحياً حتى الأعماق السحيقة المظلمة.'
+  });
+
+  const shark = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 10), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35 }));
+  shark.rotation.z = Math.PI / 2;
+  shark.position.set(36, 4.4, 4);
+  scene.add(shark);
+  animatedCreatures.push({ type: 'orbit', mesh: shark, cx: 38, cz: 2, r: 5.0, speed: -0.52 });
+  registerExhibit(shark, {
+    title: 'قرش الشعاب (Carcharhinus)',
+    tag: 'كائن محيطي · عالم المحيطات',
+    desc: 'مفترس بحري رشيق يمتلك هيكلاً غضروفياً وحواساً عالية الدقة لرصد الحركة والمجالات الكهربائية.',
+    importance: 'يحافظ على توازن الجماعات السمكية بإزالة الأسماك الضعيفة والمريضة.',
+    waterType: 'مياه محيطية وبحرية عميقة',
+    explanation: 'تُعد أسماك القرش مؤشراً حيوياً على صحة النظم البيئية البحرية.'
+  });
+
+  for (let i = 0; i < 4; i++) {
+    const jelly = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.72 })
+    );
+    jelly.position.set(32 + i * 4, 3.6 + (i % 2), -6);
+    scene.add(jelly);
+    animatedCreatures.push({ type: 'bob', mesh: jelly, baseY: 3.6 + (i % 2), phase: i * 1.4 });
+  }
+
+  createExhibitPedestal(
+    28, 6.5,
+    'التجربة 3: التيارات البحرية العالمية',
+    'تجربة تفاعلية · عالم المحيطات',
+    'استكشف التيارات السطحية المدفوعة بالرياح والدوران الحراري الملحي العميق (NOAA).',
+    'تنقل التيارات المحيطية الحرارة من خط الاستواء نحو القطبين وتنظم مناخ الكوكب.',
+    'تيارات محيطية سطحية وعميقة',
+    'تتحرك التيارات السطحية بفعل الرياح والمد والجزر، بينما تنشأ التيارات العميقة من اختلاف كثافة الماء تبعاً للحرارة والملوحة.',
+    'ocean_currents'
+  );
+  const arrowGroup = new THREE.Group();
+  arrowGroup.position.set(38, 2.6, 5.5);
+  for (let i = 0; i < 5; i++) {
+    const arr = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    arr.rotation.z = -Math.PI / 2;
+    arr.position.set(-4 + i * 2, 0, 0);
+    arrowGroup.add(arr);
+  }
+  scene.add(arrowGroup);
+  particleSystems.push({ type: 'ocean_currents', group: arrowGroup, mode: 'surface' });
+
+  createWallSign(38, 6.2, -11.6, 0, 'عالم المحيطات والأعماق السحيقة', 7, 1.1);
+}
+
+function buildZone6Waterfalls() {
+  addBox(-21, -0.2, -31, 30, 0.4, 26, matFloor, false);
+  addBox(-21, 11, -31, 30, 0.4, 26, matWhiteWall, false);
+  addBox(-36, 5.5, -31, 0.45, 11, 26, matRock, true);
+  addBox(-6, 5.5, -31, 0.45, 11, 26, matWhiteWall, true);
+  addBox(-21, 5.5, -44, 30, 11, 0.45, matRock, true);
+  addBox(-15, -0.2, -16, 6, 0.4, 4, matFloor, false);
+  addBox(-15, 3.6, -16, 6, 0.4, 4, matWhiteWall, false);
+  addBox(-18, 1.8, -16, 0.3, 3.6, 4, matWhiteWall, true);
+  addBox(-12, 1.8, -16, 0.3, 3.6, 4, matWhiteWall, true);
+  createDoor(-15, -14, 0, 'مدخل عالم الشلالات');
+
+  addBox(-28, 4.5, -39, 12, 9, 6, matRock, true);
+
+  const wfMat = createWaterShaderMaterial({ shallow: 0xe0f2fe, deep: 0x0ea5e9, amp: 0.16, freq: 2.8, flowX: 0, flowZ: -1.8, opacity: 0.85 });
+  const wfMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 8.6, 24, 32), wfMat);
+  wfMesh.position.set(-28, 4.5, -35.8);
+  scene.add(wfMesh);
+
+  createWaterSurface(-28, 0.12, -31, 13, 10, { shallow: 0x7dd3fc, deep: 0x0369a1, amp: 0.16, flowX: 0.4, flowZ: 0.5 });
+
+  const mistGeo = new THREE.BufferGeometry();
+  const mistCount = 160;
+  const mistPos = new Float32Array(mistCount * 3);
+  for (let i = 0; i < mistCount; i++) {
+    mistPos[i * 3] = -28 + (Math.random() - 0.5) * 8;
+    mistPos[i * 3 + 1] = Math.random() * 3.5;
+    mistPos[i * 3 + 2] = -34 + (Math.random() - 0.5) * 4;
+  }
+  mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+  const mistPts = new THREE.Points(mistGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.22, transparent: true, opacity: 0.55 }));
+  scene.add(mistPts);
+  particleSystems.push({ type: 'mist', points: mistPts });
+
+  addBox(-21, 0.35, -24, 12, 0.3, 3, matWood, false);
+  addBox(-21, 0.9, -22.5, 12, 0.9, 0.12, matWood, true);
+
+  createExhibitPedestal(
+    -12, -26,
+    'الشلالات والتعرية الصخرية',
+    'المنطقة 06 · عالم الشلالات',
+    'تتكون الشلالات عندما ينحدر النهر فجأة فوق طبقات صخرية صلبة تعلو طبقات ألين منها.',
+    'تزيد الشلالات من نسبة الأكسجين المذاب في الماء وتشكل أحواضاً صخرية عميقة في الأسفل.',
+    'مياه عذبة عالية التدفق',
+    'مع مرور آلاف السنين، تنحت المياه المتدفقة الصخور اللينة في القاعدة فينهار الحرف العلوي ويتراجع موقع الشلال تدريجياً نحو المنبع.'
+  );
+  createWallSign(-18, 6.2, -43.5, 0, 'عالم الشلالات وقوة المياه', 6, 1.1);
+}
+
+function buildZone7Wetlands() {
+  addBox(21, -0.2, -31, 30, 0.4, 26, matMud, false);
+  addBox(21, 8, -31, 30, 0.4, 26, matWhiteWall, false);
+  addBox(6, 4, -31, 0.45, 8, 26, matWhiteWall, true);
+  addBox(36, 4, -31, 0.45, 8, 26, matWhiteWall, true);
+  addBox(21, 4, -44, 30, 8, 0.45, matWhiteWall, true);
+  addBox(15, -0.2, -16, 6, 0.4, 4, matFloor, false);
+  addBox(15, 3.6, -16, 6, 0.4, 4, matWhiteWall, false);
+  addBox(12, 1.8, -16, 0.3, 3.6, 4, matWhiteWall, true);
+  addBox(18, 1.8, -16, 0.3, 3.6, 4, matWhiteWall, true);
+  createDoor(15, -14, 0, 'مدخل الأراضي الرطبة والدلتا');
+
+  createWaterSurface(21, 0.05, -31, 22, 18, { shallow: 0x14b8a6, deep: 0x115e59, amp: 0.04 });
+
+  for (let i = 0; i < 14; i++) {
+    const rx = 11 + (i % 7) * 3.1;
+    const rz = -38 + Math.floor(i / 7) * 12;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.1, 7), matWood);
+    trunk.position.set(rx, 1.0, rz);
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), matGreen);
+    canopy.position.set(rx, 2.4, rz);
+    scene.add(trunk, canopy);
+  }
+
+  for (let b = 0; b < 3; b++) {
+    const bird = new THREE.Group();
+    const bBody = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), matWhiteWall);
+    bBody.scale.set(1.4, 0.8, 0.8);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.45, 6), matWhiteWall);
+    neck.position.set(0.25, 0.28, 0);
+    bird.add(bBody, neck);
+    bird.position.set(18 + b * 4, 0.55, -30 + b * 2);
+    scene.add(bird);
+    animatedCreatures.push({ type: 'bob', mesh: bird, baseY: 0.55, phase: b * 2.1 });
+    registerExhibit(bBody, {
+      title: 'الطيور الخواضة وأشجار المانجروف',
+      tag: 'التنوع الحيوي · الأراضي الرطبة والدلتا',
+      desc: 'تمثل الأراضي الرطبة والدلتا مناطق انتقالية غنية بالرواسب والمغذيات بين اليابسة والمسطحات المائية.',
+      importance: 'تعمل الأراضي الرطبة كمرشحات طبيعية تنقي المياه، وتخزن الكربون، وتحمي السواحل من الفيضانات (USGS).',
+      waterType: 'مياه ضحلة ومختلطة (عذبة/مالحة)',
+      explanation: 'عندما يصل النهر المحمّل بالرواسب إلى البحر الهادئ، تتباطأ سرعته فتترسب الطبقات الطمية مكوّنة الدلتا.'
+    });
+  }
+
+  createExhibitPedestal(
+    21, -22,
+    'تكوّن الدلتا وترسيب الرواسب',
+    'المنطقة 07 · الأراضي الرطبة والدلتا',
+    'تشرح اللوحة آلية ترسيب الطمي عند مصبات الأنهار وأهمية مستنقعات المانجروف والبردي.',
+    'تعد الدلتا من أخصب الأراضي الزراعية وأكثرها تنوعاً بيولوجياً على سطح الأرض.',
+    'دلتا الأنهار والأراضي الرطبة',
+    'دلتا النيل في مصر تمتد عبر نحو 22,000 كم² بين القاهرة والبحر المتوسط وتنتهي بفرعي رشيد ودمياط.'
+  );
+  createWallSign(21, 5.2, -43.5, 0, 'الأراضي الرطبة والدلتا', 6, 1.1);
+}
+
+function buildZone8GlaciersAndOutdoor() {
+  addBox(0, -0.2, -31, 8, 0.4, 34, matFloor, false);
+  addBox(0, 4.2, -31, 8, 0.4, 34, matWhiteWall, false);
+  addBox(-4, 2, -31, 0.45, 4.4, 34, matWhiteWall, true);
+  addBox(4, 2, -31, 0.45, 4.4, 34, matWhiteWall, true);
+  createDoor(0, -14, 0, 'مدخل الممر الشمالي');
+
+  addBox(0, -0.2, -61, 44, 0.4, 26, matSnow, false);
+  addBox(0, 10, -61, 44, 0.4, 26, matWhiteWall, false);
+  addBox(-22, 5, -61, 0.45, 10, 26, matWhiteWall, true);
+  addBox(22, 5, -61, 0.45, 10, 26, matWhiteWall, true);
+  addWallWithDoorway(-22, -48, 22, -48, 10, matWhiteWall, 0, 2.8);
+  createDoor(0, -48, 0, 'بوابة المياه الجليدية وحماية المياه');
+
+  addWallWithDoorway(-22, -74, 22, -74, 10, matGlass, 0, 2.8);
+  createDoor(0, -74, 0, 'بوابة الحديقة المائية الخارجية');
+
+  createWaterSurface(0, 0.08, -62, 18, 10, { shallow: 0xbae6fd, deep: 0x0369a1, amp: 0.07 });
+
+  for (let i = 0; i < 6; i++) {
+    const berg = new THREE.Mesh(new THREE.ConeGeometry(1.6 + (i % 2) * 0.8, 3.8 + (i % 3), 5), matIce);
+    berg.position.set(-12 + i * 4.8, 1.4, -65 + (i % 2) * 3);
+    scene.add(berg);
+    registerExhibit(berg, {
+      title: 'الأنهار الجليدية واحتياطي المياه العذبة',
+      tag: 'المنطقة 08 · المياه الجليدية',
+      desc: 'تمثل الأنهار الجليدية والصفائح الجليدية أكبر خزان للمياه العذبة على الأرض بنسبة تفوق 68% من إجمالي المياه العذبة (USGS).',
+      importance: 'تعكس الأسطح الجليدية البيضاء أشعة الشمس وتسهم في تبريد الكوكب، كما تغذي الأنهار عند ذوبانها الموسمي.',
+      waterType: 'مياه عذبة متجمدة',
+      explanation: 'توجد نحو 91% من الأنهار الجليدية في القارة القطبية الجنوبية و8% في جرينلاند، ويهدد ذوبانها المتسارع برفع منسوب البحار.'
+    });
+  }
+
+  createExhibitPedestal(
+    11, -55,
+    'التجربة 5: تنقية المياه (الترشيح)',
+    'تجربة تفاعلية · حماية المياه',
+    'نموذج عملي لمرشح طبقات الحصى والرمل والفحم النشط لتوضيح الترشيح الفيزيائي.',
+    'يساعد الترشيح في إزالة الشوائب العالقة، بينما تعاني نصف ساكنة العالم تقريباً من ندرة مائية موسمية وفق تقرير UNESCO WWAP.',
+    'تنقية المياه العذبة',
+    'يوضح النموذج مرور الماء العكر عبر طبقات الحصى ثم الرمل ثم الفحم النشط. تنبيه علمي: هذا النموذج التعليمي يوضح الترشيح الميكانيكي فقط ولا يُعد دليلاً على صلاحية الماء للشرب دون معالجة وتعقيم مخبري.',
+    'filtration'
+  );
+
+  const filtCol = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 16, 1, true), matGlass);
+  filtCol.position.set(11, 2.0, -59);
+  scene.add(filtCol);
+  const layerGravel = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.7, 16), matRock);
+  layerGravel.position.set(11, 2.7, -59);
+  const layerSand = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.7, 16), matSand);
+  layerSand.position.set(11, 1.95, -59);
+  const layerCarbon = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+  layerCarbon.position.set(11, 1.2, -59);
+  scene.add(layerGravel, layerSand, layerCarbon);
+  particleSystems.push({ type: 'filtration', active: false, col: filtCol, timer: 0 });
+
+  createExhibitPedestal(
+    -11, -55,
+    'استدامة المياه وحماية الموارد',
+    'المنطقة 08 · الختام التوعوي',
+    'ترشيد الاستهلاك، حماية الأحواض المائية من التلوث، والتعاون العابر للحدود لحفظ المياه.',
+    'تشير تقارير اليونسكو (UNESCO WWAP) إلى ضرورة الإدارة المتكاملة للموارد المائية لتحقيق الهدف السادس من أهداف التنمية المستدامة.',
+    'إدارة مستدامة للمياه',
+    'يمكن لكل فرد المساهمة في حفظ المياه عبر تقليل الهدر، إعادة استخدام المياه المعالجة في الزراعة، ومنع إلقاء الملوثات في الأنهار والبحار.'
+  );
+
+  addBox(0, -0.2, -84, 30, 0.4, 20, matSandstone, false);
+  addBox(-15, 1.5, -84, 0.5, 3, 20, matSandstone, true);
+  addBox(15, 1.5, -84, 0.5, 3, 20, matSandstone, true);
+  addBox(0, 1.5, -94, 30, 3, 0.5, matGlass, true);
+  createWaterSurface(0, 0.06, -85, 22, 12, { shallow: 0x38bdf8, deep: 0x0284c7, amp: 0.12 });
+  addBox(0, 0.25, -85, 3.2, 0.3, 14, matWood, false);
+  createWallSign(0, 5.4, -73.4, Math.PI, 'الحديقة المائية الخارجية — نحو مستقبل مائي مستدام', 8, 1.1);
+}
+
+buildExteriorAndAtrium();
+buildZone2Rivers();
+buildZone3Lakes();
+buildZone4Seas();
+buildZone5Oceans();
+buildZone6Waterfalls();
+buildZone7Wetlands();
+buildZone8GlaciersAndOutdoor();
+
+const ZONES = [
+  { id: 'ext', name: 'الساحة الخارجية للمتحف', check: (x, z) => z > 36 },
+  { id: 'z1', name: 'المنطقة 01: بوابة عالم المياه', check: (x, z) => x >= -22 && x <= 22 && z >= -14 && z <= 36 },
+  { id: 'z2', name: 'المنطقة 02: عالم الأنهار', check: (x, z) => x < -22 && z >= 12 },
+  { id: 'z3', name: 'المنطقة 03: عالم البحيرات', check: (x, z) => x < -22 && z < 12 },
+  { id: 'z4', name: 'المنطقة 04: عالم البحار', check: (x, z) => x > 22 && z >= 12 },
+  { id: 'z5', name: 'المنطقة 05: عالم المحيطات', check: (x, z) => x > 22 && z < 12 },
+  { id: 'z6', name: 'المنطقة 06: عالم الشلالات', check: (x, z) => x < -5 && z <= -14 && z >= -46 },
+  { id: 'z7', name: 'المنطقة 07: الأراضي الرطبة والدلتا', check: (x, z) => x > 5 && z <= -14 && z >= -46 },
+  { id: 'z8', name: 'المنطقة 08: المياه الجليدية وحماية المياه', check: (x, z) => z < -46 && z >= -74 },
+  { id: 'out', name: 'الشرفة المائية الخارجية', check: (x, z) => z < -74 }
+];
+
+function getCurrentZone(x, z) {
+  for (const zItem of ZONES) {
+    if (zItem.check(x, z)) return zItem;
+  }
+  return { id: 'corridor', name: 'الممر الداخلي' };
+}
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.volume = 0.45;
+    this.started = false;
+  }
+  init() {
+    if (this.started) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    this.ctx = new AudioCtx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.master.connect(this.ctx.destination);
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (last + 0.03 * white) / 1.03;
+      last = data[i];
+      data[i] *= 2.2;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 380;
+    const ambGain = this.ctx.createGain();
+    ambGain.gain.value = 0.28;
+    noise.connect(filter);
+    filter.connect(ambGain);
+    ambGain.connect(this.master);
+    noise.start();
+    this.started = true;
+  }
+  playTone(freq, dur = 0.14, type = 'sine', vol = 0.18) {
+    if (!this.ctx || this.muted) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    g.gain.setValueAtTime(vol, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start();
+    osc.stop(this.ctx.currentTime + dur);
+  }
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+    return this.muted;
+  }
+}
+const audio = new SoundEngine();
+
+const moveState = { w: false, s: false, a: false, d: false, shift: false };
+let gameStarted = false;
+let modalOpen = false;
+let lastFootstep = 0;
+
+function resolveCollisions(pos, radius = 0.48) {
+  for (const c of wallColliders) {
+    if (!c.active) continue;
+    const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+    const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+    const dx = pos.x - closestX;
+    const dz = pos.z - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq) || 0.0001;
+      const overlap = radius - dist;
+      pos.x += (dx / dist) * overlap;
+      pos.z += (dz / dist) * overlap;
+    }
+  }
+  pos.x = Math.max(-51.3, Math.min(51.3, pos.x));
+  pos.z = Math.max(-93.2, Math.min(61.2, pos.z));
+  pos.y = 1.7;
+}
+
+const raycaster = new THREE.Raycaster();
+const centerNDC = new THREE.Vector2(0, 0);
+let activeTarget = null;
+
+function updateTarget() {
+  if (!controls.isLocked) {
+    activeTarget = null;
+    document.getElementById('interact-prompt').classList.remove('visible');
+    document.getElementById('crosshair').classList.remove('target');
+    return;
+  }
+  raycaster.setFromCamera(centerNDC, camera);
+  const hitMeshes = interactables.map(i => i.hitMesh);
+  const hits = raycaster.intersectObjects(hitMeshes, false);
+  let found = null;
+  if (hits.length > 0 && hits[0].distance < 5.5) {
+    found = hits[0].object.userData.interactable;
+  }
+  if (!found) {
+    for (const d of doors) {
+      if (camera.position.distanceTo(d.pos) < 3.4) {
+        found = d;
+        break;
+      }
+    }
+  }
+  activeTarget = found;
+  const promptEl = document.getElementById('interact-prompt');
+  const crossEl = document.getElementById('crosshair');
+  if (found) {
+    crossEl.classList.add('target');
+    if (found.type === 'door') {
+      promptEl.textContent = found.isOpen ? `اضغط E لإغلاق ${found.label}` : `اضغط E لفتح الباب (${found.label})`;
+    } else {
+      promptEl.textContent = `اضغط E لاستكشاف: ${found.data.title}`;
+    }
+    promptEl.classList.add('visible');
+  } else {
+    crossEl.classList.remove('target');
+    promptEl.classList.remove('visible');
+  }
+}
+
+function handleInteract() {
+  if (!activeTarget) return;
+  if (activeTarget.type === 'door') {
+    activeTarget.isOpen = !activeTarget.isOpen;
+    activeTarget.targetAngle = activeTarget.isOpen ? Math.PI / 2 : 0;
+    activeTarget.collider.active = !activeTarget.isOpen;
+    audio.playTone(activeTarget.isOpen ? 320 : 220, 0.18, 'triangle', 0.22);
+  } else if (activeTarget.type === 'exhibit') {
+    openExhibitModal(activeTarget.data);
+  }
+}
+
+function openInfoModal(title, tag, htmlBody) {
+  modalOpen = true;
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-tag').textContent = tag;
+  document.getElementById('modal-body').innerHTML = htmlBody;
+  document.getElementById('info-modal').classList.add('open');
+}
+
+function openExhibitModal(data) {
+  let expHTML = '';
+  if (data.experimentId === 'water_cycle') {
+    expHTML = `
+      <div class="exp-controls">
+        <button class="btn btn-primary btn-sm" onclick="window.setWaterCycleStage('evaporation')">التبخر</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.setWaterCycleStage('condensation')">التكثف وتكوّن السحب</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.setWaterCycleStage('precipitation')">الهطول والمطر</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.setWaterCycleStage('runoff')">الجريان السطحي والتسرب</button>
+      </div>
+      <div id="exp-status" class="info-note">المرحلة النشطة: التبخر — تصعد جزيئات البخار بفعل الطاقة الشمسية.</div>`;
+  } else if (data.experimentId === 'river_flow') {
+    expHTML = `
+      <div class="exp-controls">
+        <div class="exp-slider-row">
+          <span>درجة الانحدار وسرعة النهر:</span>
+          <input type="range" min="0.4" max="2.6" step="0.2" value="1.0" oninput="window.setRiverSpeed(this.value)">
+        </div>
+      </div>
+      <div id="exp-status" class="info-note">تم تحديث سرعة الجريان في النهر ثلاثي الأبعاد بالخارج.</div>`;
+  } else if (data.experimentId === 'ocean_currents') {
+    expHTML = `
+      <div class="exp-controls">
+        <button class="btn btn-primary btn-sm" onclick="window.setOceanCurrentMode('surface')">التيارات السطحية (الرياح)</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.setOceanCurrentMode('deep')">التيارات العميقة (الحرارية الملحية)</button>
+      </div>
+      <div id="exp-status" class="info-note">التيارات السطحية مدفوعة بالرياح العالمية، بينما العميقة يحركها فرق الحرارة والملوحة.</div>`;
+  } else if (data.experimentId === 'salinity') {
+    expHTML = `
+      <div class="exp-controls">
+        <div class="exp-slider-row">
+          <span>نسبة الملوحة (جم/لتر):</span>
+          <input type="range" min="0" max="45" step="5" value="35" oninput="window.setSalinityVal(this.value)">
+          <strong id="sal-readout">35 ppt</strong>
+        </div>
+      </div>
+      <div id="exp-status" class="info-note">عند 35 جزء بالألف (متوسط مياه البحر)، تزداد الكثافة وترتفع قوة الطفو مقارنة بالمياه العذبة (0 ppt).</div>`;
+  } else if (data.experimentId === 'filtration') {
+    expHTML = `
+      <div class="exp-controls">
+        <button class="btn btn-primary btn-sm" onclick="window.triggerFiltration()">تشغيل تجربة الترشيح عبر الطبقات</button>
+      </div>
+      <div id="exp-status" class="info-note">تنبيه علمي مهم: هذا النموذج التعليمي يوضح الترشيح الميكانيكي عبر الحصى والرمل والفحم النشط، ولا يُعد دليلاً على صلاحية المياه للشرب دون تعقيم وفحص مخبري.</div>`;
+  }
+
+  const body = `
+    <div class="info-section"><h4>الوصف العلمي</h4><p>${data.desc}</p></div>
+    <div class="info-section"><h4>الأهمية البيئية</h4><p>${data.importance}</p></div>
+    <div class="info-section"><h4>نوع المسطح المائي</h4><p>${data.waterType}</p></div>
+    <div class="info-section"><h4>التفسير التعليمي</h4><p>${data.explanation}</p></div>
+    ${expHTML}
+  `;
+  openInfoModal(data.title, data.tag, body);
+}
+
+window.setWaterCycleStage = (stage) => {
+  const wc = particleSystems.find(p => p.type === 'water_cycle');
+  if (wc) wc.mode = stage;
+  const labels = {
+    evaporation: 'المرحلة النشطة: التبخر — تصعد الجزيئات للأعلى بفعل حرارة الشمس.',
+    condensation: 'المرحلة النشطة: التكثف وتكوّن السحب — يتجمع البخار في طبقات الجو العليا.',
+    precipitation: 'المرحلة النشطة: الهطول — تتساقط قطرات المطر نحو سطح الأرض.',
+    runoff: 'المرحلة النشطة: الجريان السطحي والتسرب — تتدفق المياه نحو الأنهار والمياه الجوفية.'
+  };
+  const el = document.getElementById('exp-status');
+  if (el) el.textContent = labels[stage];
+  audio.playTone(520, 0.12);
+};
+
+window.setRiverSpeed = (val) => {
+  const rf = particleSystems.find(p => p.type === 'river_flow');
+  if (rf) {
+    rf.speedScale = parseFloat(val);
+    rf.mesh.material.uniforms.uFlowSpeed.value.x = 0.9 * rf.speedScale;
+    rf.mesh.material.uniforms.uWaveAmp.value = 0.06 * rf.speedScale;
+  }
+  const el = document.getElementById('exp-status');
+  if (el) el.textContent = `معامل سرعة النهر الحالي: ${val}x — لاحظ تغير حركة الأمواج النهرية.`;
+};
+
+window.setOceanCurrentMode = (mode) => {
+  const oc = particleSystems.find(p => p.type === 'ocean_currents');
+  if (oc) {
+    oc.mode = mode;
+    oc.group.children.forEach(arr => {
+      arr.material.color.setHex(mode === 'surface' ? 0xf97316 : 0x38bdf8);
+    });
+  }
+  const el = document.getElementById('exp-status');
+  if (el) el.textContent = mode === 'surface'
+    ? 'التيارات السطحية الدافئة (البرتقالية): تحركها الرياح وتنقل الحرارة نحو العروض العليا.'
+    : 'التيارات العميقة الباردة (الزرقاء): مدفوعة باختلاف الكثافة الحرارية والملحية (NOAA).';
+  audio.playTone(440, 0.12);
+};
+
+window.setSalinityVal = (val) => {
+  const v = Number(val);
+  const r = document.getElementById('sal-readout');
+  if (r) r.textContent = `${v} ppt`;
+  const el = document.getElementById('exp-status');
+  if (el) {
+    if (v <= 1) el.textContent = 'مياه عذبة (أقل من 1 جزء بالألف): كثافة منخفضة (~1.000 جم/سم³).';
+    else if (v < 30) el.textContent = `مياه مسوسة/مختلطة (${v} جزء بالألف): شائعة في مصبات الأنهار والدلتا.`;
+    else el.textContent = `مياه بحرية/محيطية (${v} جزء بالألف): كثافة أعلى وقوة طفو أكبر (~1.025 جم/سم³ عند 35 ppt).`;
+  }
+};
+
+window.triggerFiltration = () => {
+  const f = particleSystems.find(p => p.type === 'filtration');
+  if (f) { f.active = true; f.timer = 4.0; }
+  audio.playTone(620, 0.16);
+};
+
+const TOUR_STAGES = [
+  { title: 'المحطة 1: بوابة عالم المياه', desc: 'ابدأ في البهو المركزي لتشاهد مجسم الكرة المائية (96.5% محيطات، 2.5% مياه عذبة) وتجربة دورة المياه.' },
+  { title: 'المحطة 2: عالم الأنهار وحوض النيل', desc: 'اتجه للباب الشمالي الغربي في البهو لدخول قاعة الأنهار واستكشاف مجسم حوض النيل وتجربة حركة النهر.' },
+  { title: 'المحطة 3: عالم البحيرات', desc: 'اخرج من الأنهار واتجه للباب الجنوبي الغربي لدخول عالم البحيرات ومشاهدة الجدران المائية الجبلية.' },
+  { title: 'المحطة 4: عالم البحار', desc: 'اعبر البهو للجانب الشمالي الشرقي لاستكشاف الشعاب المرجانية والسلحفاة البحرية وتجربة الملوحة.' },
+  { title: 'المحطة 5: عالم المحيطات', desc: 'ادخل القاعة الجنوبية الشرقية لتمشي داخل النفق الزجاجي تحت الحوت الأحدب وتجربة التيارات البحرية.' },
+  { title: 'المحطة 6: عالم الشلالات', desc: 'من شمال البهو، افتح الباب الأيسر لمشاهدة الشلال المتدفق ورذاذ الماء وجسر المشاهدة.' },
+  { title: 'المحطة 7: الأراضي الرطبة والدلتا', desc: 'من شمال البهو، افتح الباب الأيمن لاكتشاف قنوات الدلتا وأشجار المانجروف والطيور الخواضة.' },
+  { title: 'المحطة 8: المياه الجليدية والحديقة الخارجية', desc: 'اسلك الممر الشمالي الأوسط نحو الأنهار الجليدية وتجربة تنقية المياه ثم اخرج للشرفة المائية.' }
+];
+let tourIdx = 0;
+
+function updateTourUI() {
+  const s = TOUR_STAGES[tourIdx];
+  document.getElementById('tour-step-label').textContent = `المحطة ${tourIdx + 1} من ${TOUR_STAGES.length}`;
+  document.getElementById('tour-title').textContent = s.title;
+  document.getElementById('tour-desc').textContent = s.desc;
+}
+
+function drawMuseumMap() {
+  const mc = document.getElementById('map-canvas');
+  const ctx = mc.getContext('2d');
+  ctx.clearRect(0, 0, mc.width, mc.height);
+  ctx.fillStyle = '#04101e';
+  ctx.fillRect(0, 0, mc.width, mc.height);
+
+  const toMapX = (wx) => 340 + wx * 5.6;
+  const toMapY = (wz) => 290 - wz * 3.1;
+
+  const rects = [
+    { name: 'الساحة الخارجية', x: -24, z: 36, w: 48, d: 24, col: '#133152' },
+    { name: '01 بوابة المياه', x: -22, z: -14, w: 44, d: 50, col: '#0c4a6e' },
+    { name: '02 عالم الأنهار', x: -52, z: 14, w: 28, d: 20, col: '#0369a1' },
+    { name: '03 عالم البحيرات', x: -52, z: -12, w: 28, d: 22, col: '#0f766e' },
+    { name: '04 عالم البحار', x: 24, z: 14, w: 28, d: 20, col: '#0284c7' },
+    { name: '05 عالم المحيطات', x: 24, z: -12, w: 28, d: 22, col: '#1e3a8a' },
+    { name: '06 عالم الشلالات', x: -36, z: -44, w: 30, d: 26, col: '#0e7490' },
+    { name: '07 الأراضي الرطبة', x: 6, z: -44, w: 30, d: 26, col: '#166534' },
+    { name: '08 الجليد والحماية', x: -22, z: -74, w: 44, d: 26, col: '#1d4ed8' },
+    { name: 'الشرفة الخارجية', x: -15, z: -94, w: 30, d: 20, col: '#0c4a6e' }
+  ];
+
+  const curZone = getCurrentZone(camera.position.x, camera.position.z);
+
+  rects.forEach(r => {
+    const px = toMapX(r.x);
+    const py = toMapY(r.z + r.d);
+    const pw = r.w * 5.6;
+    const pd = r.d * 3.1;
+    ctx.fillStyle = r.col;
+    ctx.globalAlpha = 0.65;
+    ctx.fillRect(px, py, pw, pd);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px, py, pw, pd);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Cairo, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(r.name, px + pw / 2, py + pd / 2 + 4);
+  });
+
+  doors.forEach(d => {
+    const dx = toMapX(d.pos.x);
+    const dy = toMapY(d.pos.z);
+    ctx.fillStyle = d.isOpen ? '#22c55e' : '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const px = toMapX(camera.position.x);
+  const py = toMapY(camera.position.z);
+  ctx.fillStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#a5f3fc';
+  ctx.font = 'bold 13px Cairo, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(`الموقع الحالي: ${curZone.name}`, 660, 24);
+}
+
+const QUIZ_QUESTIONS = [
+  { q: 'ما النسبة التقريبية للمياه المالحة في البحار والمحيطات من إجمالي مياه الأرض وفق USGS؟', opts: ['50%', '75%', '96.5%', '25%'], ans: 2, exp: 'تمثل المحيطات والبحار نحو 96.5% من إجمالي مياه الأرض، بينما تمثل المياه العذبة نحو 2.5% إلى 3% فقط.' },
+  { q: 'أين يتركز أكبر مخزون للمياه العذبة على كوكب الأرض؟', opts: ['الأنهار الجارية', 'الأنهار الجليدية والقمم القطبية', 'البحيرات السطحية', 'الغلاف الجوي'], ans: 1, exp: 'أكثر من 68% من المياه العذبة على الأرض مخزنة في الأنهار الجليدية والغطاء الجليدي.' },
+  { q: 'كم يبلغ الطول التقليدي التقريبي لنهر النيل؟', opts: ['2,400 كم', '4,100 كم', '6,650 كم', '9,500 كم'], ans: 2, exp: 'يبلغ طول نهر النيل نحو 6,650 كيلومتراً ويمر عبر حوض يضم 11 دولة أفريقية.' },
+  { q: 'أين يلتقي النيل الأبيض بالنيل الأزرق؟', opts: ['أسوان', 'الخرطوم', 'كمبالا', 'القاهرة'], ans: 1, exp: 'يلتقي النيل الأبيض القادم من بحيرة فيكتوريا مع النيل الأزرق القادم من إثيوبيا عند الخرطوم.' },
+  { q: 'أي رافد يساهم بالنسبة الأكبر من مياه نهر النيل السنوية؟', opts: ['النيل الأزرق', 'نهر عطبرة', 'بحر الغزال', 'النيل الأبيض'], ans: 0, exp: 'يساهم النيل الأزرق بأكثر من نصف الإيراد السنوي لنهر النيل، وتصل نسبته في موسم الفيضان إلى نحو 80%.' },
+  { q: 'ما متوسط ملوحة مياه البحار والمحيطات وفق NOAA؟', opts: ['5 أجزاء بالألف', '15 جزءاً بالألف', '35 جزءاً بالألف (3.5%)', '70 جزءاً بالألف'], ans: 2, exp: 'يبلغ متوسط ملوحة مياه المحيطات نحو 35 جزءاً بالألف، أي ما يعادل 3.5% من وزن الماء.' },
+  { q: 'أي الأيونات تشكل النسبة الأكبر من الأملاح الذائبة في مياه البحر؟', opts: ['الحديد والزنك', 'الصوديوم والكلوريد', 'الفوسفات والنترات', 'السيليكون والنيتروجين'], ans: 1, exp: 'يشكل الكلوريد والصوديوم معاً نحو 85% من جميع الأيونات الذائبة في مياه المحيطات.' },
+  { q: 'ما العملية التي يتحول فيها الماء السائل إلى بخار بفعل الطاقة الشمسية؟', opts: ['التكثف', 'التبخر', 'الهطول', 'التسرب'], ans: 1, exp: 'التبخر هو تحول الماء من الحالة السائلة إلى بخار ماء يصعد إلى الغلاف الجوي.' },
+  { q: 'ما سبب تكوّن السحب في دورة المياه؟', opts: ['تجمد الأنهار', 'تبخر التربة', 'تكثف بخار الماء في طبقات الجو الباردة', 'المد والجزر'], ans: 2, exp: 'عندما يرتفع بخار الماء ويبرد يتكثف حول ذرات دقيقة ليكوّن قطرات السحب.' },
+  { q: 'ما الذي يحرك التيارات المحيطية العميقة (الدوران الحراري الملحي)؟', opts: ['الأسماك الكبيرة', 'اختلاف الكثافة الناتج عن الحرارة والملوحة', 'الأمطار المحلية فقط', 'ضوء القمر'], ans: 1, exp: 'تنتج التيارات العميقة عن اختلاف كثافة مياه البحر بسبب تغير درجة الحرارة والملوحة.' },
+  { q: 'كيف تتكون الشلالات غالباً في مجاري الأنهار؟', opts: ['عند جفاف البحيرات', 'عند مرور النهر فوق طبقة صخرية صلبة تعلو طبقة ألين', 'بفعل الرياح الساحلية', 'في المصبات الهادئة'], ans: 1, exp: 'تنحت المياه الطبقة الصخرية اللينة أسفل الطبقة الصلبة مما يخلق انحداراً رأسياً.' },
+  { q: 'ما اسم الظاهرة الجغرافية التي تتكون من ترسب الطمي عند مصب النهر في البحر؟', opts: ['الدلتا', 'النبع', 'الخندق المحيطي', 'النهر الجليدي'], ans: 0, exp: 'تتشكل الدلتا عند تباطؤ تيار النهر عند المصب وترسب الرواسب الطمية.' },
+  { q: 'ما أهمية الأراضي الرطبة وأشجار المانجروف بيئياً؟', opts: ['رفع ملوحة الأنهار', 'ترشيح المياه وحماية السواحل وتوفير موائل التنوع الحيوي', 'منع هطول الأمطار', 'تدمير الشعاب'], ans: 1, exp: 'تعمل الأراضي الرطبة كمرشحات طبيعية للملوثات وتحمي السواحل من الفيضانات.' },
+  { q: 'متى تصبح البحيرة مالحة طبيعياً؟', opts: ['عندما تكون مغلقة دون تصريف خارجي ويتبخر ماؤها', 'عندما تتصل بنهر سريع', 'عندما تتجمد شتاءً', 'عندما تكون عميقة جداً'], ans: 0, exp: 'البحيرات المغلقة تفقد الماء بالتبخر فقط فتتراكم الأملاح بمرور الزمن.' },
+  { q: 'ما الدور البيئي الرئيسي للشعاب المرجانية؟', opts: ['إنتاج الملح', 'إيواء نحو ربع الكائنات البحرية وحماية الشواطئ', 'منع التيارات العميقة', 'تبريد المحيط'], ans: 1, exp: 'تعد الشعاب المرجانية من أغنى النظم البيئية وتدعم آلاف الأنواع البحرية.' },
+  { q: 'في تجربة تنقية المياه بالحصى والرمل والفحم النشط، ما الحقيقة العلمية الصحيحة؟', opts: ['الماء يصبح صالحاً للشرب فوراً دون فحص', 'يزيل الترشيح الشوائب العالقة ولا يثبت السلامة الميكروبية دون تعقيم', 'يرفع الفحم ملوحة الماء', 'الحصى يذيب المعادن الثقيلة'], ans: 1, exp: 'الترشيح الميكانيكي ينقي العكارة، لكن صلاحية الشرب تتطلب تعقيماً وفحوصاً مخبرية.' },
+  { q: 'كم يرتفع منسوب البحار عالمياً تقريباً لو ذابت جميع الأنهار والصفائح الجليدية (تقدير USGS)؟', opts: ['نصف متر', '5 أمتار', 'نحو 70 متراً', '500 متر'], ans: 2, exp: 'تشير تقديرات USGS إلى أن ذوبان كل الجليد الأرضي سيرفع منسوب البحار بنحو 70 متراً.' },
+  { q: 'ما نسبة سكان العالم الذين يواجهون ندرة مائية حادة لجزء من السنة على الأقل (UNESCO WWAP)؟', opts: ['5%', '15%', 'نحو 50% (نصف السكان تقريباً)', '90%'], ans: 2, exp: 'توضح تقارير الأمم المتحدة للمياه (UNESCO WWAP) أن نحو نصف سكان العالم يواجهون ندرة مائية موسمية.' },
+  { q: 'ما الفرق الأساسي بين المياه العذبة والمياه المالحة في تجربة الكثافة؟', opts: ['المياه المالحة أقل كثافة', 'المياه المالحة أعلى كثافة وتزيد قوة الطفو', 'لا فرق في الكثافة', 'المياه العذبة لا تتجمد'], ans: 1, exp: 'إذابة الأملاح تزيد كتلة وحدة الحجم مما يرفع الكثافة والطفو.' },
+  { q: 'ما اسم فرعي دلتا النيل الرئيسيين في مصر؟', opts: ['دمياط ورشيد', 'أسوان والأقصر', 'السويس وبورسعيد', 'الفيوم والمنيا'], ans: 0, exp: 'يتفرع نهر النيل شمال القاهرة إلى فرعي دمياط شرقاً ورشيد غرباً نحو البحر المتوسط.' }
+];
+
+let quizState = { idx: 0, score: 0, answered: false };
+
+function renderQuiz() {
+  const box = document.getElementById('quiz-content');
+  if (quizState.idx >= QUIZ_QUESTIONS.length) {
+    const pct = Math.round((quizState.score / QUIZ_QUESTIONS.length) * 100);
+    box.innerHTML = `
+      <div style="text-align:center;padding:18px 0">
+        <h2 style="font-size:28px;color:var(--aqua);margin-bottom:8px">انتهى الاختبار!</h2>
+        <p style="font-size:20px;margin-bottom:12px">نتيجتك: <strong>${quizState.score}</strong> من <strong>${QUIZ_QUESTIONS.length}</strong> (${pct}%)</p>
+        <p style="color:#cbd5e1;margin-bottom:20px">${pct >= 75 ? 'أداء ممتاز! لديك معرفة علمية متميزة بعالم المسطحات المائية.' : 'محاولة رائعة! يمكنك مراجعة أجنحة المتحف وإعادة الاختبار.'}</p>
+        <button id="btn-quiz-restart" class="btn btn-primary">إعادة الاختبار</button>
+      </div>`;
+    document.getElementById('btn-quiz-restart').addEventListener('click', () => {
+      quizState = { idx: 0, score: 0, answered: false };
+      renderQuiz();
+    });
+    return;
+  }
+
+  const item = QUIZ_QUESTIONS[quizState.idx];
+  const progress = ((quizState.idx) / QUIZ_QUESTIONS.length) * 100;
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--aqua);margin-bottom:6px">
+      <span>السؤال ${quizState.idx + 1} من ${QUIZ_QUESTIONS.length}</span>
+      <span>النقاط: ${quizState.score}</span>
+    </div>
+    <div class="quiz-progress"><div class="quiz-progress-bar" style="width:${progress}%"></div></div>
+    <div class="quiz-q">${item.q}</div>
+    <div class="quiz-options" id="quiz-opts"></div>
+    <div id="quiz-fb" class="quiz-feedback"></div>
+    <div style="text-align:left"><button id="btn-quiz-next" class="btn btn-primary btn-sm" style="display:none">السؤال التالي</button></div>
+  `;
+
+  const optsDiv = document.getElementById('quiz-opts');
+  item.opts.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'quiz-opt';
+    b.textContent = opt;
+    b.addEventListener('click', () => {
+      if (quizState.answered) return;
+      quizState.answered = true;
+      const all = optsDiv.querySelectorAll('.quiz-opt');
+      all.forEach((btn, j) => {
+        btn.disabled = true;
+        if (j === item.ans) btn.classList.add('correct');
+      });
+      const fb = document.getElementById('quiz-fb');
+      if (i === item.ans) {
+        quizState.score++;
+        fb.innerHTML = `<strong style="color:#4ade80">إجابة صحيحة!</strong> ${item.exp}`;
+        audio.playTone(660, 0.15);
+      } else {
+        b.classList.add('wrong');
+        fb.innerHTML = `<strong style="color:#f87171">إجابة غير صحيحة.</strong> ${item.exp}`;
+        audio.playTone(220, 0.18);
+      }
+      fb.classList.add('visible');
+      document.getElementById('btn-quiz-next').style.display = 'inline-flex';
+    });
+    optsDiv.appendChild(b);
+  });
+
+  document.getElementById('btn-quiz-next').addEventListener('click', () => {
+    quizState.idx++;
+    quizState.answered = false;
+    renderQuiz();
+  });
+}
+
+function openRefsModal() {
+  openInfoModal(
+    'المصادر والمراجع العلمية الموثوقة',
+    'توثيق علمي · AQUA WORLD',
+    `<p style="margin-bottom:14px;color:#cbd5e1">تم الاعتماد في المعلومات العلمية والبيئية داخل المتحف على المصادر الدولية الموثوقة التالية، مع الإشارة إلى أن المجسمات ثلاثية الأبعاد هي نماذج تعليمية توضيحية:</p>
+    <ul class="ref-list">
+      <li><strong>UNESCO World Water Assessment Programme (WWAP)</strong><br><a href="https://www.unesco.org/en/wwap" target="_blank" rel="noopener">https://www.unesco.org/en/wwap</a><br><span style="font-size:13px;color:#94a3b8">بيانات ندرة المياه العالمية، الإدارة المتكاملة للموارد المائية، وأهداف التنمية المستدامة.</span></li>
+      <li><strong>NOAA National Ocean Service</strong><br><a href="https://oceanservice.noaa.gov/" target="_blank" rel="noopener">https://oceanservice.noaa.gov/</a><br><span style="font-size:13px;color:#94a3b8">حقائق ملوحة البحار (35 جزء بالألف)، التيارات السطحية والحرارية الملحية، والبيئات البحرية.</span></li>
+      <li><strong>USGS Water Science School</strong><br><a href="https://www.usgs.gov/special-topics/water-science-school" target="_blank" rel="noopener">https://www.usgs.gov/special-topics/water-science-school</a><br><span style="font-size:13px;color:#94a3b8">توزيع المياه على الأرض، دورة المياه، الأنهار الجليدية، والأراضي الرطبة.</span></li>
+    </ul>`
+  );
+}
+
+function closeAllModals() {
+  modalOpen = false;
+  document.getElementById('info-modal').classList.remove('open');
+  document.getElementById('map-modal').classList.remove('open');
+  document.getElementById('quiz-modal').classList.remove('open');
+}
+
+function enterMuseum() {
+  audio.init();
+  if (!gameStarted) {
+    camera.position.set(0, 1.7, 50);
+    camera.lookAt(0, 1.7, 36);
+  }
+  gameStarted = true;
+  document.getElementById('intro-screen').classList.add('hidden');
+  document.getElementById('pause-screen').classList.add('hidden');
+  document.getElementById('hud').classList.add('active');
+  closeAllModals();
+  controls.lock();
+}
+
+document.getElementById('btn-start').addEventListener('click', enterMuseum);
+document.getElementById('btn-resume').addEventListener('click', enterMuseum);
+document.getElementById('btn-exit-intro').addEventListener('click', () => {
+  gameStarted = false;
+  document.getElementById('pause-screen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('intro-screen').classList.remove('hidden');
+});
+
+document.getElementById('btn-about').addEventListener('click', () => {
+  openInfoModal('عن مشروع عالم المسطحات المائية', 'AQUA WORLD', `
+    <div class="info-section"><h4>رؤية المتحف</h4><p>متحف علمي افتراضي ثلاثي الأبعاد يتيح للزائر التجول بالمنظور الأول عبر ثمانية أجنحة متصلة لاستكشاف الأنهار، البحيرات، البحار، المحيطات، الشلالات، الأراضي الرطبة، والأنهار الجليدية.</p></div>
+    <div class="info-section"><h4>إعداد وتصميم</h4><p>نوره عبد الفتاح جاد محمد — تجربة تعليمية تفاعلية مدعومة بخمس تجارب علمية واختبار من 20 سؤالاً.</p></div>
+  `);
+});
+
+document.getElementById('btn-controls-info').addEventListener('click', () => {
+  openInfoModal('تعليمات الحركة والتفاعل', 'دليل الزائر', `
+    <div class="info-section"><p>• <strong>W / A / S / D:</strong> المشي للأمام والخلف واليمين واليسار.<br>• <strong>Shift:</strong> المشي السريع.<br>• <strong>الماوس:</strong> النظر واستكشاف البيئة 360 درجة.<br>• <strong>E:</strong> فتح وإغلاق الأبواب الحقيقية والتفاعل مع المجسمات والتجارب.<br>• <strong>M:</strong> الخريطة · <strong>G:</strong> الجولة الإرشادية · <strong>Q:</strong> الاختبار · <strong>ESC:</strong> إيقاف مؤقت.</p></div>
+  `);
+});
+
+document.getElementById('btn-close-info').addEventListener('click', closeAllModals);
+document.getElementById('btn-close-map').addEventListener('click', closeAllModals);
+document.getElementById('btn-close-quiz').addEventListener('click', closeAllModals);
+
+function openMapModal() {
+  modalOpen = true;
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('pause-screen').classList.add('hidden');
+  drawMuseumMap();
+  document.getElementById('map-modal').classList.add('open');
+}
+
+function openQuizModal() {
+  modalOpen = true;
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('pause-screen').classList.add('hidden');
+  renderQuiz();
+  document.getElementById('quiz-modal').classList.add('open');
+}
+
+document.getElementById('btn-hud-map').addEventListener('click', openMapModal);
+document.getElementById('btn-pause-map').addEventListener('click', openMapModal);
+document.getElementById('btn-hud-quiz').addEventListener('click', openQuizModal);
+document.getElementById('btn-pause-quiz').addEventListener('click', openQuizModal);
+document.getElementById('btn-hud-refs').addEventListener('click', openRefsModal);
+document.getElementById('btn-pause-refs').addEventListener('click', openRefsModal);
+
+document.getElementById('btn-hud-tour').addEventListener('click', () => {
+  const b = document.getElementById('tour-banner');
+  b.classList.toggle('visible');
+  if (b.classList.contains('visible')) updateTourUI();
+});
+document.getElementById('btn-tour-close').addEventListener('click', () => document.getElementById('tour-banner').classList.remove('visible'));
+document.getElementById('btn-tour-next').addEventListener('click', () => { tourIdx = (tourIdx + 1) % TOUR_STAGES.length; updateTourUI(); });
+document.getElementById('btn-tour-prev').addEventListener('click', () => { tourIdx = (tourIdx - 1 + TOUR_STAGES.length) % TOUR_STAGES.length; updateTourUI(); });
+
+document.getElementById('btn-hud-audio').addEventListener('click', (e) => {
+  audio.init();
+  const muted = audio.toggleMute();
+  e.target.textContent = muted ? 'الصوت: صامت' : 'الصوت: يعمل';
+});
+document.getElementById('pause-volume').addEventListener('input', (e) => audio.setVolume(parseFloat(e.target.value)));
+
+document.getElementById('btn-hud-fs').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+});
+document.getElementById('btn-hud-pause').addEventListener('click', () => {
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('pause-screen').classList.remove('hidden');
+});
+
+controls.addEventListener('unlock', () => {
+  if (gameStarted && !modalOpen) {
+    document.getElementById('pause-screen').classList.remove('hidden');
+  }
+});
+
+controls.addEventListener('lock', () => {
+  document.getElementById('pause-screen').classList.add('hidden');
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyW') moveState.w = true;
+  if (e.code === 'KeyS') moveState.s = true;
+  if (e.code === 'KeyA') moveState.a = true;
+  if (e.code === 'KeyD') moveState.d = true;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') moveState.shift = true;
+  if (e.code === 'KeyE' && controls.isLocked) handleInteract();
+  if (e.code === 'KeyM' && gameStarted) openMapModal();
+  if (e.code === 'KeyQ' && gameStarted) openQuizModal();
+  if (e.code === 'KeyG' && gameStarted) {
+    const b = document.getElementById('tour-banner');
+    b.classList.toggle('visible');
+    if (b.classList.contains('visible')) updateTourUI();
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyW') moveState.w = false;
+  if (e.code === 'KeyS') moveState.s = false;
+  if (e.code === 'KeyA') moveState.a = false;
+  if (e.code === 'KeyD') moveState.d = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') moveState.shift = false;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+const forwardVec = new THREE.Vector3();
+const rightVec = new THREE.Vector3();
+const velocity = new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  for (const m of animatedWaterMaterials) {
+    m.uniforms.uTime.value = elapsed;
+  }
+
+  for (const d of doors) {
+    d.angle += (d.targetAngle - d.angle) * Math.min(1, dt * 8);
+    d.pivot.rotation.y = d.angle;
+  }
+
+  for (const c of animatedCreatures) {
+    if (c.type === 'globe') c.mesh.rotation.y += dt * 0.25;
+    else if (c.type === 'swimX') {
+      c.mesh.position.x += c.speed * dt;
+      if (c.mesh.position.x > c.maxX) { c.mesh.position.x = c.minX; }
+    } else if (c.type === 'orbit') {
+      const a = elapsed * c.speed;
+      c.mesh.position.x = c.cx + Math.cos(a) * c.r;
+      c.mesh.position.z = c.cz + Math.sin(a) * c.r;
+      c.mesh.rotation.y = -a + (c.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+    } else if (c.type === 'bob') {
+      c.mesh.position.y = c.baseY + Math.sin(elapsed * 2.0 + c.phase) * 0.18;
+    }
+  }
+
+  for (const ps of particleSystems) {
+    if (ps.type === 'mist') {
+      const arr = ps.points.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i + 1] += dt * 1.1;
+        if (arr[i + 1] > 3.6) arr[i + 1] = 0.2;
+      }
+      ps.points.geometry.attributes.position.needsUpdate = true;
+    } else if (ps.type === 'water_cycle') {
+      const arr = ps.points.geometry.attributes.position.array;
+      const dir = ps.mode === 'precipitation' ? -1.8 : (ps.mode === 'runoff' ? 0.5 : 1.1);
+      for (let i = 0; i < arr.length; i += 3) {
+        if (ps.mode === 'condensation') {
+          arr[i] *= 0.992;
+          arr[i + 2] *= 0.992;
+          arr[i + 1] += (2.1 - arr[i + 1]) * dt * 1.5;
+        } else {
+          arr[i + 1] += dir * dt;
+          if (arr[i + 1] > 2.3) { arr[i + 1] = 0.1; arr[i] = (Math.random() - 0.5) * 2.4; }
+          if (arr[i + 1] < 0.05) { arr[i + 1] = 2.2; arr[i] = (Math.random() - 0.5) * 2.4; }
+        }
+      }
+      ps.points.geometry.attributes.position.needsUpdate = true;
+    } else if (ps.type === 'ocean_currents') {
+      ps.group.children.forEach((arr, idx) => {
+        arr.position.x = ((elapsed * (ps.mode === 'surface' ? 1.8 : 0.8) + idx * 2) % 10) - 5;
+      });
+    } else if (ps.type === 'filtration' && ps.active) {
+      ps.timer -= dt;
+      ps.col.material.opacity = 0.28 + Math.sin(elapsed * 8) * 0.12;
+      if (ps.timer <= 0) { ps.active = false; ps.col.material.opacity = 0.28; }
+    }
+  }
+
+  if (!gameStarted) {
+    const t = elapsed * 0.14;
+    camera.position.set(Math.sin(t) * 22, 6.5, 53 + Math.cos(t) * 5);
+    camera.lookAt(0, 3.8, 36);
+  } else if (controls.isLocked) {
+    camera.getWorldDirection(forwardVec);
+    forwardVec.y = 0;
+    forwardVec.normalize();
+    rightVec.crossVectors(forwardVec, camera.up).normalize();
+
+    const targetSpeed = moveState.shift ? 8.2 : 4.6;
+    const moveDir = new THREE.Vector3();
+    if (moveState.w) moveDir.add(forwardVec);
+    if (moveState.s) moveDir.sub(forwardVec);
+    if (moveState.d) moveDir.add(rightVec);
+    if (moveState.a) moveDir.sub(rightVec);
+    if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+    velocity.lerp(moveDir.multiplyScalar(targetSpeed), Math.min(1, dt * 10));
+    camera.position.x += velocity.x * dt;
+    camera.position.z += velocity.z * dt;
+    resolveCollisions(camera.position);
+
+    if (velocity.length() > 1.2 && elapsed - lastFootstep > (moveState.shift ? 0.3 : 0.48)) {
+      audio.playTone(95 + Math.random() * 20, 0.05, 'sine', 0.06);
+      lastFootstep = elapsed;
+    }
+
+    const zInfo = getCurrentZone(camera.position.x, camera.position.z);
+    document.getElementById('hud-zone-name').textContent = zInfo.name;
+    updateTarget();
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
